@@ -6,6 +6,17 @@ and strong support / resistance clusters (fib + FVG + swings + structure + EMA, 
 
 Live (owner login): https://dashboards.mbzazad.workers.dev/structure-shift/
 
+## BTC Valuation board (added 18 Dec 2026)
+`/btc-valuation/` on the home site (also `/structure-shift/btc-valuation/`): the same engine on **BTC/coin** pairs for the 35 coins
+(how many coins one BTC buys, e.g. BTC/BNB 103). Bullish BTC/coin structure = the coin is getting cheaper against BTC (buy the coin);
+bearish = pricier (sell it back to BTC). A score from -100 to +100 weighs each timeframe's structure (1H 0.5 … 1W 2) into
+Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
+- Data: no new Market-Data series. `build/valuation.js` divides BTCUSDT by <coin>USDT candle by candle (open and close exact; intrabar
+  high/low estimated, config/valuation.json `estimator`; checked against Binance's real ETHBTC: same structure direction 93% on 4H, 99% on 1H).
+- Files: `config/valuation.json`, `build/valuation.js`, `tests/valuation.js`, `public/btc-valuation/` (index.html in SHA256SUMS,
+  data.json + freshness.json built). The Worker serves `/btc-valuation/ms.js` and `cloud.js` from the root, so the page shares them.
+- Built in the same workflow run as the board, right after it; skips when its inputs are unchanged. Fake-out tags are not applied (studied on USDT pairs).
+
 ## How it runs
 - **Data**: the board reads ONLY from Market-Data (`mbzazad-max/market-data`), the shared candle store for every dashboard.
   It never calls Binance or TradingView itself. What Market-Data holds for it:

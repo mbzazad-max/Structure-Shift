@@ -1,0 +1,164 @@
+{
+ "_about": "BTC Valuation board (owner request 18 Dec 2026): BTC/<coin> pairs (how many coins one BTC buys), built from Market-Data's Binance BTCUSDT and <coin>USDT candles (no new series, no extra fetch). Bullish BTC/coin structure = the coin is getting cheaper against BTC (buy the coin); bearish = it is getting pricier (sell the coin back to BTC). Order = board order.",
+ "btc": "binance/BTCUSDT",
+ "tfs": [
+  "1H",
+  "4H",
+  "1D"
+ ],
+ "estimator": {
+  "_about": "Close and open are exact (BTC close / coin close). Intrabar high/low of a ratio is unknown from two separate candles; high = max(open, close, (BTC high/coin high)^0.8 x (BTC high/coin low)^0.2), low mirrored. 0.2 matched Binance's real ETHBTC best in the 18 Dec 2026 check (structure direction 93% (4H) to 99% (1H) the same).",
+  "w": 0.2
+ },
+ "weights": {
+  "1H": 0.5,
+  "2H": 0.75,
+  "4H": 1,
+  "8H": 1.2,
+  "12H": 1.3,
+  "1D": 1.5,
+  "1W": 2
+ },
+ "pairs": [
+  {
+   "sym": "ETH",
+   "coin": "binance/ETHUSDT"
+  },
+  {
+   "sym": "SOL",
+   "coin": "binance/SOLUSDT"
+  },
+  {
+   "sym": "BNB",
+   "coin": "binance/BNBUSDT"
+  },
+  {
+   "sym": "XRP",
+   "coin": "binance/XRPUSDT"
+  },
+  {
+   "sym": "ADA",
+   "coin": "binance/ADAUSDT"
+  },
+  {
+   "sym": "DOGE",
+   "coin": "binance/DOGEUSDT"
+  },
+  {
+   "sym": "AVAX",
+   "coin": "binance/AVAXUSDT"
+  },
+  {
+   "sym": "LINK",
+   "coin": "binance/LINKUSDT"
+  },
+  {
+   "sym": "LTC",
+   "coin": "binance/LTCUSDT"
+  },
+  {
+   "sym": "XLM",
+   "coin": "binance/XLMUSDT"
+  },
+  {
+   "sym": "TRX",
+   "coin": "binance/TRXUSDT"
+  },
+  {
+   "sym": "SHIB",
+   "coin": "binance/SHIBUSDT"
+  },
+  {
+   "sym": "SUI",
+   "coin": "binance/SUIUSDT"
+  },
+  {
+   "sym": "NEAR",
+   "coin": "binance/NEARUSDT"
+  },
+  {
+   "sym": "ICP",
+   "coin": "binance/ICPUSDT"
+  },
+  {
+   "sym": "AAVE",
+   "coin": "binance/AAVEUSDT"
+  },
+  {
+   "sym": "UNI",
+   "coin": "binance/UNIUSDT"
+  },
+  {
+   "sym": "ENA",
+   "coin": "binance/ENAUSDT"
+  },
+  {
+   "sym": "TAO",
+   "coin": "binance/TAOUSDT"
+  },
+  {
+   "sym": "RENDER",
+   "coin": "binance/RENDERUSDT"
+  },
+  {
+   "sym": "FET",
+   "coin": "binance/FETUSDT"
+  },
+  {
+   "sym": "ONDO",
+   "coin": "binance/ONDOUSDT"
+  },
+  {
+   "sym": "JUP",
+   "coin": "binance/JUPUSDT"
+  },
+  {
+   "sym": "RAY",
+   "coin": "binance/RAYUSDT"
+  },
+  {
+   "sym": "PEPE",
+   "coin": "binance/PEPEUSDT"
+  },
+  {
+   "sym": "WIF",
+   "coin": "binance/WIFUSDT"
+  },
+  {
+   "sym": "ARB",
+   "coin": "binance/ARBUSDT"
+  },
+  {
+   "sym": "LDO",
+   "coin": "binance/LDOUSDT"
+  },
+  {
+   "sym": "INJ",
+   "coin": "binance/INJUSDT"
+  },
+  {
+   "sym": "WLD",
+   "coin": "binance/WLDUSDT"
+  },
+  {
+   "sym": "ZEC",
+   "coin": "binance/ZECUSDT"
+  },
+  {
+   "sym": "PUMP",
+   "coin": "binance/PUMPUSDT"
+  },
+  {
+   "sym": "ASTER",
+   "coin": "binance/ASTERUSDT"
+  },
+  {
+   "sym": "GRAM",
+   "coin": "binance/GRAMUSDT"
+  },
+  {
+   "sym": "HYPE",
+   "coin": "binance/HYPEUSDT"
+  }
+ ]
+}

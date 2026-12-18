@@ -2,6 +2,8 @@
    Cloudflare Access sits in front of everything, so only the owner reaches any of it.
    POST /api/refresh -> starts the GitHub build workflow (unless one is already queued or running)
    GET  /api/status  -> state of the latest build run
+   /btc-valuation/   -> the BTC Valuation board (public/btc-valuation/, built by build/valuation.js); it shares the board's
+                        engine and Refresh script, so /btc-valuation/ms.js and /btc-valuation/cloud.js are served from the root.
    Secret GITHUB_TOKEN: fine-grained token with Actions read/write on the structure-shift repo. */
 const WF = 'build.yml';
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -21,6 +23,8 @@ async function latestRun(env) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    const shared = url.pathname.match(/^\/btc-valuation\/(ms\.js|cloud\.js)$/);
+    if (shared) { const u = new URL(url); u.pathname = '/' + shared[1]; return env.ASSETS.fetch(new Request(u, req)); }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (!env.GITHUB_TOKEN) return json({ error: 'Refresh is not set up yet (missing GITHUB_TOKEN).' }, 503);
     try {
