@@ -15,6 +15,9 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   high/low estimated, config/valuation.json `estimator`; checked against Binance's real ETHBTC: same structure direction 93% on 4H, 99% on 1H).
 - Files: `config/valuation.json`, `build/valuation.js`, `tests/valuation.js`, `public/btc-valuation/` (index.html in SHA256SUMS,
   data.json + freshness.json built). The Worker serves `/btc-valuation/ms.js` and `cloud.js` from the root, so the page shares them.
+- **SMA and Golden / Death cross tabs** (19 Dec 2026): `reference/sma-status/build.js` is a byte-identical copy of the SMA Status build
+  (mbzazad-max/sma-status 62c24c1, in SHA256SUMS). build/valuation.js writes BTC/coin close-only CSVs (1D + 1H, exact ratios) to a scratch
+  folder, runs that build on them and saves `public/btc-valuation/sma.json`. When SMA Status's build changes, copy it again and update SHA256SUMS.
 - Built in the same workflow run as the board, right after it; skips when its inputs are unchanged. Fake-out tags are not applied (studied on USDT pairs).
 
 ## How it runs

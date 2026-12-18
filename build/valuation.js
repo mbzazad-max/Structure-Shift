@@ -120,3 +120,36 @@ fs.writeFileSync(FRESH, JSON.stringify({ generated: iso, checked_at: NOW, series
   last_result: `Built ${nOk} of ${CFG.pairs.length} BTC pairs, ${events.length} status change${events.length === 1 ? '' : 's'}.` }, null, 1));
 console.log(`Valuation: built ${nOk} of ${CFG.pairs.length} pairs (${kept.length} kept), ${events.length} status changes, log ${log.length}.`);
 if (kept.length) console.log('Kept: ' + kept.map(k => k.sym + ' (' + k.why + ')').join('; '));
+
+// ---------- SMA tab (19 Dec 2026): the SMA Status board's own build on BTC/coin daily closes ----------
+// A scratch Market-Data-shaped folder gets BTC/<coin> close-only CSVs (1D, 1H; closes are exact ratios), a scratch root gets the
+// byte-identical SMA Status build (reference/sma-status/build.js) and a config with one row per pair; its data.json becomes
+// public/btc-valuation/sma.json. Same rules as SMA Status: SMAs from closed candles, price = the newest closed 1H ratio close.
+{
+  const os = require('os'), { execFileSync } = require('child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'btcval-sma-'));
+  const md = path.join(tmp, 'md'), root = path.join(tmp, 'root');
+  for (const d of [path.join(md, 'data', 'ratio'), path.join(root, 'build'), path.join(root, 'config'), path.join(root, 'public')]) fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'reference', 'sma-status', 'build.js'), path.join(root, 'build', 'build.js'));
+  const assets = [];
+  for (const p of CFG.pairs) {
+    const sym = p.coin.split('/')[1], id = 'BTC_' + p.sym; let ok = false;
+    for (const tf of ['1D', '1H']) {
+      const A = BTC[tf], X = readCsv(p.coin + '/' + tf); if (!A || !X) continue;
+      const m = new Map(); X.t.forEach((t, i) => m.set(t, X.c[i]));
+      const lines = ['time,open,high,low,close,volume'];
+      A.t.forEach((t, i) => { const x = m.get(t); if (x > 0) { const r = A.c[i] / x; lines.push(`${t},${r},${r},${r},${r},0`); } });
+      fs.writeFileSync(path.join(md, 'data', 'ratio', `${id}_${tf}.csv`), lines.join('\n') + '\n'); if (tf === '1D') ok = true;
+    }
+    if (ok) assets.push({ id: p.sym, name: 'BTC/' + p.sym, sub: 'BTCUSDT ÷ ' + sym + ' · Binance', cat: 'pair', kind: 'mix', d1: `ratio/${id}/1D`, h1: `ratio/${id}/1H` });
+  }
+  fs.writeFileSync(path.join(root, 'config', 'assets.json'), JSON.stringify({ categories: [{ id: 'pair', title: 'BTC/coin pairs' }], smas: CFG.sma.smas, sources: {}, assets }));
+  try {
+    execFileSync(process.execPath, [path.join(root, 'build', 'build.js'), md, path.join(tmp, 'sd'), '--force', '--now=' + NOW], { stdio: 'inherit' });
+    const S = JSON.parse(fs.readFileSync(path.join(root, 'public', 'data.json'), 'utf8'));
+    S.order = CFG.pairs.map(p => p.sym); S.source = CFG.sma.source; S.btc = btcPx;
+    fs.writeFileSync(path.join(DIR, 'sma.json'), JSON.stringify(S));
+    console.log(`Valuation SMA: ${S.assets.length} pairs, ${S.errors.length} error(s).`);
+  } catch (e) { console.error('::warning::Valuation SMA tab not rebuilt (last good sma.json kept): ' + e.message); }
+  fs.rmSync(tmp, { recursive: true, force: true });
+}

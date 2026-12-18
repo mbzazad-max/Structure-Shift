@@ -160,5 +160,56 @@
    "sym": "HYPE",
    "coin": "binance/HYPEUSDT"
   }
- ]
+ ],
+ "sma": {
+  "_about": "SMA tab (owner request 19 Dec 2026, Sydney): the SMA Status board's own build (reference/sma-status/build.js, byte-identical copy of mbzazad-max/sma-status 62c24c1 build/build.js) run on BTC/coin daily closes (1D, with the newest day from 1H), like the crypto rows there. smas = sma-status config/assets.json smas.",
+  "source": "mbzazad-max/sma-status@62c24c1 build/build.js",
+  "smas": [
+   [
+    "10D",
+    "D",
+    10
+   ],
+   [
+    "20D",
+    "D",
+    20
+   ],
+   [
+    "50D",
+    "D",
+    50
+   ],
+   [
+    "100D",
+    "D",
+    100
+   ],
+   [
+    "200D",
+    "D",
+    200
+   ],
+   [
+    "20W",
+    "W",
+    20
+   ],
+   [
+    "50W",
+    "W",
+    50
+   ],
+   [
+    "100W",
+    "W",
+    100
+   ],
+   [
+    "200W",
+    "W",
+    200
+   ]
+  ]
+ }
 }

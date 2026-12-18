@@ -17,5 +17,11 @@ for (const p of CFG.pairs) { const c = d.coins[p.sym]; if (!c) { bad(p.sym + ': 
   if (c.tf['8H'] == null || c.tf['12H'] == null) bad(p.sym + ': no 8H/12H');
   if (btc4) { const x = c.tf['4H'], m = last(p.coin + '/4H'); const want = btc4.get(x.t) / m.get(x.t);
     if (!(Math.abs(x.close / want - 1) < 1e-9)) bad(p.sym + ': 4H close ' + x.close + ' is not BTC/coin ' + want); } }
-console.log(fail ? fail + ' check(s) failed' : `Valuation OK: ${CFG.pairs.length} BTC/coin pairs complete${btc4 ? ', closes equal BTCUSDT ÷ coin USDT' : ''}.`);
+const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'btc-valuation', 'sma.json'), 'utf8'));
+for (const p of CFG.pairs) { const a = S.assets.find(x => x.id === p.sym); if (!a) { bad(p.sym + ': no SMA row'); continue; }
+  if (a.rows.length !== CFG.sma.smas.length || !(a.price > 0)) bad(p.sym + ': SMA card incomplete');
+  if (c0(p.sym) && Math.abs(a.price / c0(p.sym) - 1) > 1e-9) bad(p.sym + ': SMA price ' + a.price + ' differs from the structure price ' + c0(p.sym));
+  for (const k of ['D', 'Df', 'W', 'Wf']) if (!a.gx || !a.gx[k]) bad(p.sym + ': no golden/death cross ' + k); }
+function c0(s) { return d.coins[s] && d.coins[s].price; }
+console.log(fail ? fail + ' check(s) failed' : `Valuation OK: ${CFG.pairs.length} BTC/coin pairs complete, SMA tab complete${btc4 ? ', closes equal BTCUSDT ÷ coin USDT' : ''}.`);
 process.exit(fail ? 1 : 0);
