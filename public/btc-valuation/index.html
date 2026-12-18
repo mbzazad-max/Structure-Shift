@@ -155,6 +155,24 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 @media (max-width:820px){.vsum{grid-template-columns:repeat(2,minmax(0,1fr))}.row.v8{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 0}.row.v8>div{padding:9px 12px}.vcell{grid-column:1/-1;border-left:0}}
 .big{font:500 15px var(--mono)}
 .row.v8 .gap{white-space:normal}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{border:0;background:none;color:var(--muted);font:600 15px var(--display);letter-spacing:.03em;padding:8px 14px;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--acc)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.scard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;align-content:start}
+.scard .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.scard .hd b{font:700 18px var(--display)}
+.stab{width:100%;border-collapse:collapse;font-size:13px}
+.stab th{font:600 11px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:3px 4px;border-bottom:1px solid var(--line)}
+.stab td{padding:4px;border-top:1px solid var(--soft);vertical-align:top}
+.stab tr.wk td{border-top:1px solid var(--line)}
+.stab td.r,.stab th.r{text-align:right}
+.stab .now{display:block;color:var(--rng);font-size:12px;font-weight:600}
+.xsec{display:grid;gap:6px}
+.xsec h3 small{font-weight:400;text-transform:none;letter-spacing:0}
+.xwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+.xwrap .stab td,.xwrap .stab th{padding:7px 10px}
+.stab tr.go{cursor:pointer}.stab tr.go:hover{background:var(--soft)}
 .usd{display:block;font:500 11.5px var(--mono);color:var(--muted)}
 </style>
 
@@ -256,17 +274,62 @@ function renderCoin(s){const c=COINS[s];if(!c)return renderOverview();ZS=s;const
    <div class="wrap" style="gap:8px"><h2>Support (BTC/${esc(s)})</h2><div class="small muted">Below: where the coin could stop getting pricier.</div>${Z.S.length?Z.S.map(zoneHtml).join(''):'<div class="muted">No strong or moderate support below.</div>'}</div></section>
   <section class="wrap" style="gap:8px"><h2>BTC/${esc(s)} status changes</h2>${logHtml(LOG.filter(e=>e.sym===s))}</section>
   <a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(c.symbol||'')}" target="_blank" rel="noopener">Open BTC/${esc(s)} on TradingView</a>`}
+/* ---------- SMA tab: the SMA Status board's own build on BTC/coin daily closes (sma.json) ---------- */
+let SMA=null,XV='D',XW=14;
+async function loadSma(){try{const r=await fetch('sma.json',{cache:'no-store'});SMA=await r.json()}catch(e){}}
+const dU=t=>{const x=new Date(t*1000);return String(x.getUTCDate()).padStart(2,'0')+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]+' '+x.getUTCFullYear()};
+const smaAssets=()=>SMA?(SMA.order||[]).map(k=>SMA.assets.find(a=>a.id===k)).filter(Boolean):[];
+const sideTxt=d=>d>0?'coin cheaper':'coin pricier';
+function smaRow(a,r){const wk=r.tf==='W',unit=wk?'Weekly':'Daily';
+  if(r.sma==null)return `<tr${wk&&r.key==='20W'?' class="wk"':''}><td><b>${r.key}</b></td><td class="r muted" colspan="2">–</td><td class="muted">Needs ${r.n} closed ${wk?'weeks':'days'} (has ${r.have||0})</td></tr>`;
+  let x=r.cross?`<span class="${r.cross.dir>0?'up':'dn'}">${r.cross.dir>0?'▲':'▼'} ${unit} close ${r.cross.dir>0?'above':'below'} · ${dU(r.cross.t)}</span>`:`<span class="${r.closed_side>0?'up':'dn'}">${r.closed_side>0?'▲ Above':'▼ Below'} since data starts · ${dU(r.since_start)}</span>`;
+  if(r.flip_now)x+=`<span class="now">Price is ${r.side>0?'above':'below'} now · ${wk?'week':'day'} not closed yet</span>`;
+  return `<tr${wk&&r.key==='20W'?' class="wk"':''}><td><b>${r.key}</b></td><td class="r num" title="At this SMA: ${esc(a.id)} ${usd(coinAt(r.sma))} if BTC stays at ${usd(BTCPX())}">${f(r.sma)}<span class="usd">${esc(a.id)} ${usd(coinAt(r.sma))}</span></td><td class="r num ${r.side>0?'up':'dn'}">${r.pct>=0?'+':'−'}${Math.abs(r.pct).toFixed(1)}%</td><td>${x}</td></tr>`}
+function smaCard(a){const tone=a.have&&a.above===a.have?'Uptrend':a.above===0?'Downtrend':'Range';
+  return `<div class="scard"><div class="hd"><div><b>${esc(a.name)}</b><div class="small muted">${esc(a.sub)}</div>${a.stale_error?`<div class="small dn">Not updated this build: ${esc(a.stale_error)}</div>`:''}</div><div style="text-align:right"><span class="num big">${f(a.price)}</span><div class="small muted">${esc(a.id)} ${usd(coinAt(a.price))}</div><span class="pill ${tone}">Above ${a.above} of ${a.have}</span></div></div>
+  <table class="stab"><thead><tr><th>SMA</th><th class="r">Value</th><th class="r">Price vs</th><th>Last close across</th></tr></thead><tbody>${a.rows.map(r=>smaRow(a,r)).join('')}</tbody></table>
+  <button class="btn" type="button" data-go="${esc(a.id)}" style="justify-self:start">Structure for BTC/${esc(a.id)} →</button></div>`}
+function renderSma(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>';const A=smaAssets();
+  const all=A.filter(a=>a.have&&a.above===a.have).length,none=A.filter(a=>a.above===0).length,flips=A.reduce((s,a)=>s+a.rows.filter(r=>r.flip_now).length,0);
+  return `<div class="note"><b>BTC/coin SMA.</b> The same SMA table as SMA Status, run on each BTC/coin pair. BTC/coin <span class="up">above</span> an SMA = one BTC buys more of the coin than its average = <b>coin cheaper vs BTC</b>; <span class="dn">below</span> = coin pricier. Under each SMA value: the coin's price at that SMA if BTC stays at ${usd(BTCPX())}.</div>
+  <div class="mrow small"><span>${A.length} pairs</span><span class="up">${all} above all SMAs (coin cheap)</span><span class="dn">${none} below all (coin pricey)</span><span class="rg">${flips} SMA${flips===1?'':'s'} being crossed now (candle not closed)</span></div>
+  <section class="sgrid">${A.map(smaCard).join('')}</section>
+  <div class="small muted">SMA Status rules: SMAs from closed candles, price = newest closed 1H BTC/coin close; days close 00:00 UTC (11:00 Sydney), weeks Monday–Sunday UTC dated by their last day. Built ${when(SMA.generated,true)} Sydney by the SMA Status build (${esc(SMA.source||'')}).</div>`}
+function renderX(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>';const A=smaAssets(),P=(SMA.gx&&SMA.gx[XV])||{tf:'D',fast:50,slow:200},wk=P.tf==='W',vs=P.fast+' vs '+P.slow,cut=SMA.generated-XW*86400,soonMax=wk?8:14;
+  const g=a=>(a.gx&&a.gx[XV])||{};const p2=v=>v==null||!isFinite(v)?'–':(v>=0?'+':'−')+Math.abs(v).toFixed(2)+'%';
+  const gx=(dir,long)=>`<span class="${dir>0?'up':'dn'}">${dir>0?'▲ Golden':'▼ Death'}${long?' cross':''}</span>`;
+  const un=n=>{n=Math.max(1,Math.round(n));return '~'+n+' '+(wk?'week':'day')+(n===1?'':'s')};
+  const name=a=>`<td><b>${esc(a.name)}</b></td>`;const tr=(a,cells)=>`<tr class="go" data-go="${esc(a.id)}">${name(a)}${cells}</tr>`;
+  const rec=[];A.forEach(a=>(g(a).recent||[]).forEach(c=>{if(c.t>=cut)rec.push({a,c})}));rec.sort((x,y)=>y.c.t-x.c.t);
+  const recRows=rec.map(o=>tr(o.a,`<td>${gx(o.c.dir,true)}${o.c.dir!==g(o.a).side?' <span class="rg">crossed back since</span>':''} <span class="small muted">${sideTxt(o.c.dir)}</span></td><td class="num">${dU(o.c.t)}</td><td class="r num ${g(o.a).gap>=0?'up':'dn'}">${p2(g(o.a).gap)}</td>`)).join('');
+  const soon=A.filter(a=>{const G=g(a);return G.side!=null&&(G.flip_now||(G.eta!=null&&G.eta<=soonMax)||Math.abs(G.gap)<1)}).sort((x,y)=>{const X=g(x),Y=g(y);return (Y.flip_now?1:0)-(X.flip_now?1:0)||((X.eta==null?999:X.eta)-(Y.eta==null?999:Y.eta))||Math.abs(X.gap)-Math.abs(Y.gap)});
+  const soonRows=soon.map(a=>{const G=g(a);return tr(a,`<td>${gx(-G.side,false)} next <span class="small muted">${sideTxt(-G.side)}</span></td><td class="r num ${G.gap>=0?'up':'dn'}">${p2(G.gap)}</td><td class="r num">${G.gap5==null?'–':p2(G.gap-G.gap5)}</td><td>${G.flip_now?`<span class="rg">Crossing now · ${wk?'week':'day'} not closed yet</span>`:G.eta!=null?un(G.eta)+' at this pace':'Gap under 1%, not closing'}</td>`)}).join('');
+  const allRows=A.map(a=>{const G=g(a);if(G.side==null)return tr(a,`<td class="muted" colspan="4">Needs ${G.need} closed ${wk?'weeks':'days'} (has ${G.have||0})</td>`);
+    return tr(a,`<td>${gx(G.side,false)} <span class="small muted">${G.cross?'since '+dU(G.cross.t):'since data starts'} · ${sideTxt(G.side)}</span></td><td class="r num ${G.gap>=0?'up':'dn'}">${p2(G.gap)}</td><td class="r num">${G.gap5==null?'–':p2(G.gap-G.gap5)}</td><td>${G.flip_now?'<span class="rg">Crossing now</span>':G.eta!=null&&G.eta<=60?un(G.eta):'–'}</td>`)}).join('');
+  const sec=(t,n,head,rows,empty)=>`<div class="xsec"><h3>${t} <small>${n}</small></h3>${rows?`<div class="xwrap"><table class="stab"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">${empty}</div>`}</div>`;
+  const nG=A.filter(a=>g(a).side>0).length,nD=A.filter(a=>g(a).side<0).length,lbl=wk?'weekly':'daily';
+  return `<div class="note"><b>Golden / death cross on BTC/coin.</b> Golden = the ${P.fast} SMA of BTC/coin closes above the ${P.slow} SMA: BTC's trend against the coin turns up, so the <b>coin is getting cheaper vs BTC</b> (buy side). Death = below: the coin is getting pricier (sell side). Closed ${lbl} candles; “crossing now” uses the latest price.</div>
+  <div class="chips">${[['Df','Daily 20 / 50'],['D','Daily 50 / 200'],['Wf','Weekly 20 / 50'],['W','Weekly 50 / 200']].map(([k,l])=>`<button class="chip" type="button" data-xv="${k}" aria-pressed="${XV===k}">${l}</button>`).join('')}<span class="sep" aria-hidden="true"></span><span class="lbl">Crossed within</span>${[7,14,30,90].map(n=>`<button class="chip" type="button" data-xw="${n}" aria-pressed="${XW===n}">${n} days</button>`).join('')}</div>
+  <div class="mrow small"><span>${A.length} pairs</span><span class="up">▲ ${nG} golden (coin cheaper)</span><span class="dn">▼ ${nD} death (coin pricier)</span></div>
+  ${sec('Crossed in the last '+XW+' days',rec.length+' cross'+(rec.length===1?'':'es')+' · '+vs+' on '+lbl+' closes','<th>Pair</th><th>Cross</th><th>Date</th><th class="r">'+vs+' now</th>',recRows,'No '+lbl+' '+P.fast+' / '+P.slow+' cross in the last '+XW+' days.')}
+  ${sec('Could cross next','crossing now, within '+soonMax+' '+(wk?'weeks':'days')+' at the last 5 '+(wk?'weeks’':'days’')+' pace, or gap under 1%','<th>Pair</th><th>Would be</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>When</th>',soonRows,'Nothing close to crossing.')}
+  ${sec('All pairs',P.fast+' SMA vs '+P.slow+' SMA on '+lbl+' closes','<th>Pair</th><th>State</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>Cross in</th>',allRows,'No pairs.')}`}
 function render(){
   $('meta').textContent=ORDER.length?`${ORDER.length} BTC/coin pairs · BTC ${META.btc?MS.fmt(META.btc)+' USDT':''} · updated ${when(META.built,true)} Sydney · from Binance BTCUSDT ÷ coin USDT`:'No snapshot yet.';
   const h=decodeURIComponent((location.hash||'').slice(1));
-  $('main').innerHTML=h&&COINS[h]?renderCoin(h):renderOverview();
+  const tab=h==='sma'?'sma':h==='crosses'?'x':'s';
+  const bar=`<div class="tabs" role="tablist">${[['s','Structure',''],['sma','SMA','sma'],['x','Golden / Death cross','crosses']].map(([k,l,hh])=>`<button type="button" role="tab" data-tab="${hh}" aria-selected="${tab===k&&!(h&&COINS[h])}">${l}</button>`).join('')}</div>`;
+  $('main').innerHTML=bar+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():renderOverview());
 }
-document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){const k=g.getAttribute('data-go');location.hash=k==='overview'?'':k;if(k==='overview')render();window.scrollTo(0,0);return}
+document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if(tb){const k=tb.getAttribute('data-tab');if(k)location.hash=k;else{history.replaceState(null,'',location.pathname+location.search);render()}return}
+  const sv=e.target.closest('[data-xv]');if(sv){XV=sv.getAttribute('data-xv');render();return}
+  const sw=e.target.closest('[data-xw]');if(sw){XW=+sw.getAttribute('data-xw');render();return}
+  const g=e.target.closest('[data-go]');if(g){const k=g.getAttribute('data-go');location.hash=k==='overview'?'':k;if(k==='overview')render();window.scrollTo(0,0);return}
   const fb=e.target.closest('[data-filter]');if(fb){FILTER=fb.getAttribute('data-filter');render();return}
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
 window.addEventListener('hashchange',render);
-(async function(){await load();render()})();
+(async function(){await Promise.all([load(),loadSma()]);render()})();
 })();
 </script>
 <script src="cloud.js"></script>
