@@ -1,0 +1,263 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>BTC Valuation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: summary matrix up top, then one row per coin with seven timeframe cells (1H, 2H, 4H, 8H, 12H, 1D, 1W; gauges four: 1H, 4H, 1D, 1W; two per row on phones); #SYM opens a coin sheet. */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#15202b; --muted:#5b6b7a; --line:#d6dde4; --soft:#e5eaef;
+  --bull:#0b7a63; --bull-bg:#dcf1ea; --bear:#b8432a; --bear-bg:#f8e3dc; --rng:#8a6400; --rng-bg:#f6ecd0;
+  --acc:#2f5bb8; --acc-bg:#e2e9f8;
+  --display:'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif;
+  --sans:'Source Sans 3',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f151b; --panel:#161e26; --ink:#e3eaf1; --muted:#93a3b3; --line:#27333e; --soft:#1d2731;
+  --bull:#4fd1ad; --bull-bg:#103128; --bear:#ff9478; --bear-bg:#37211b; --rng:#f0c55b; --rng-bg:#33290f;
+  --acc:#86a8ff; --acc-bg:#1a2742; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f151b; --panel:#161e26; --ink:#e3eaf1; --muted:#93a3b3; --line:#27333e; --soft:#1d2731;
+  --bull:#4fd1ad; --bull-bg:#103128; --bear:#ff9478; --bear-bg:#37211b; --rng:#f0c55b; --rng-bg:#33290f;
+  --acc:#86a8ff; --acc-bg:#1a2742; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:16px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:28px;font-weight:700;letter-spacing:.01em}
+h2{font-size:19px;font-weight:600}
+h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .small{font-size:13px}
+a{color:var(--acc)}
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px}
+.btn.main{background:var(--acc);border-color:var(--acc);color:var(--panel);font-weight:600}
+.btn:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.note{background:var(--acc-bg);color:var(--ink);border-radius:8px;padding:8px 12px;font-size:14px}
+.prog{height:5px;background:var(--soft);border-radius:9px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;font:600 12px/1.6 var(--display);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.Uptrend,.Bullish{background:var(--bull-bg);color:var(--bull)} .Downtrend,.Bearish{background:var(--bear-bg);color:var(--bear)} .Range,.Undefined{background:var(--rng-bg);color:var(--rng)}
+.up{color:var(--bull)} .dn{color:var(--bear)} .rg{color:var(--rng)}
+.flag{background:var(--rng-bg);color:var(--rng)}
+.qt{display:inline-block;font:600 10.5px/1.5 var(--display);letter-spacing:.04em;text-transform:uppercase;border:1px solid currentColor;border-radius:4px;padding:0 4px;white-space:nowrap}
+.qt.mu{color:var(--muted)}
+.qnote{font-size:13px;color:var(--muted)}
+/* fresh-flip groups (fake-out tags) */
+.fgroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:820px){.fgroups{grid-template-columns:minmax(0,1fr)}}
+.fg{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px;align-content:start}
+.fg h3{margin:0;font:600 12px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.fg h3 b{font-weight:600}.fg.good h3 b{color:var(--bull)}.fg.warn h3 b{color:var(--bear)}
+.fg .sub{font-size:12px;color:var(--muted)}
+.fchips{display:flex;flex-wrap:wrap;gap:5px}
+.fchip{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:6px;padding:2px 7px;font-size:12.5px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.fchip:hover{border-color:var(--ink)}
+.fchip .d{font-size:11px}
+/* summary matrix */
+.matrix{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.matrix .mrow{gap:2px 8px;font-size:12px}
+@media (max-width:1100px){.matrix{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mcell{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+.bar{display:flex;height:8px;border-radius:9px;overflow:hidden;background:var(--soft)}
+.bar span:nth-child(1){background:var(--bull)}.bar span:nth-child(2){background:var(--rng)}.bar span:nth-child(3){background:var(--bear)}
+.mrow{display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
+/* filters */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:3px 11px;border-radius:999px;cursor:pointer;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.chips .sep{width:1px;background:var(--line);margin:2px 6px}.chips .lbl{font-size:13px;color:var(--muted);align-self:center}
+.gap{font-size:11.5px;color:var(--muted);white-space:nowrap;display:block;margin-top:2px}
+@media (max-width:820px){.row .coin .gap{display:inline;margin:0}}
+/* board */
+.board{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:100px repeat(4,minmax(0,1fr)) minmax(0,1.05fr);gap:0;border-top:1px solid var(--line);cursor:pointer}
+.row.c7{grid-template-columns:96px repeat(7,minmax(0,1fr)) minmax(0,1.25fr)}
+.row.c7>div{padding:9px 8px}
+.row.c7 .pill{padding:1px 6px;font-size:11px}
+.row:first-child{border-top:0}
+.row:hover{background:var(--soft)}
+.row.head{cursor:default;background:var(--soft);font:600 12px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.row>div{padding:9px 12px;min-width:0}
+.coin b{font-family:var(--display);font-size:17px;font-weight:700;display:block}
+.tfc{display:grid;gap:3px;border-left:1px solid var(--line)}
+.tfc .lab{display:none}
+.trig{font-size:12.5px;color:var(--muted)}
+.trig .num{color:var(--ink)}
+.sr{border-left:1px solid var(--line);font-size:12.5px;display:grid;gap:2px}
+@media (max-width:820px){
+  .matrix{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .row.head{display:none}
+  .row,.row.c7{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 0}
+  .row.c7>div{padding:9px 12px}
+  .row .coin{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;padding-bottom:2px}
+  .row .coin b{display:inline}
+  .tfc{border-left:0;border-top:0}.tfc:nth-of-type(odd){border-left:1px solid var(--line)}
+  .tfc .lab{display:block;font:600 11px var(--display);letter-spacing:.08em;color:var(--muted)}
+  .sr{grid-column:1/-1;border-left:0;border-top:1px dashed var(--line)}
+}
+/* detail */
+.back{justify-self:start}
+.dhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
+.dhead .px{font:500 24px var(--mono)}
+.tfgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1100px){.tfgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.tfgrid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px;align-content:start}
+.card .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tfname{font:700 22px var(--display)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+.trigger{border-radius:8px;padding:8px 10px;font-size:14px;background:var(--soft)}
+.trigger.bear{background:var(--bear-bg)} .trigger.bull{background:var(--bull-bg)}
+.trigger b{font-family:var(--display);letter-spacing:.03em}
+.pend{font-weight:600;color:var(--rng)}
+.zones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.zones{grid-template-columns:minmax(0,1fr)}}
+.z{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:grid;gap:4px}
+.z .zt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.z .rng{font:500 15px var(--mono)}
+.z.S .rng{color:var(--bull)} .z.R .rng{color:var(--bear)}
+.tag{display:inline-block;font:600 11px var(--display);letter-spacing:.05em;padding:0 6px;border-radius:4px;background:var(--soft);color:var(--muted);margin-right:3px}
+.tag.str{background:var(--acc-bg);color:var(--acc)}
+details summary{cursor:pointer;color:var(--muted);font-size:13px}
+details ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.log{display:grid;gap:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.log div{display:grid;grid-template-columns:120px 70px 44px minmax(0,1fr);gap:10px;padding:7px 12px;border-top:1px solid var(--line);font-size:13.5px}
+.log div:first-child{border-top:0}
+@media (max-width:620px){.log div{grid-template-columns:auto auto auto;}.log div span:last-child{grid-column:1/-1}}
+.empty{padding:14px;color:var(--muted)}
+footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+<style>
+/* BTC Valuation additions */
+.vbar{position:relative;height:8px;border-radius:9px;background:linear-gradient(90deg,var(--bear) 0%,var(--bear-bg) 40%,var(--soft) 50%,var(--bull-bg) 60%,var(--bull) 100%)}
+.vbar i{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.vcell{border-left:1px solid var(--line);display:grid;gap:4px;align-content:start}
+.verd{font:700 13px/1.3 var(--display);letter-spacing:.03em;text-transform:uppercase}
+.Cheap,.Getting.cheaper{color:var(--bull)} .Expensive,.Getting.pricier{color:var(--bear)} .Neutral{color:var(--rng)}
+.vpill{display:inline-block;padding:1px 8px;border-radius:999px;font:600 12px/1.6 var(--display);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.vpill.Cheap{background:var(--bull);color:var(--panel)} .vpill.gc{background:var(--bull-bg);color:var(--bull)}
+.vpill.Neutral{background:var(--rng-bg);color:var(--rng)} .vpill.gp{background:var(--bear-bg);color:var(--bear)} .vpill.Expensive{background:var(--bear);color:var(--panel)}
+.row.v8{grid-template-columns:118px minmax(0,1.35fr) repeat(7,minmax(0,1fr))}
+.row.v8>div{padding:9px 8px}
+.row.v8 .pill{padding:1px 6px;font-size:11px}
+.vsum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.vsum .mcell{align-content:start}.vsum .mcell b{font:700 26px/1.1 var(--display)}
+@media (max-width:1100px){.vsum{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:820px){.vsum{grid-template-columns:repeat(2,minmax(0,1fr))}.row.v8{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 0}.row.v8>div{padding:9px 12px}.vcell{grid-column:1/-1;border-left:0}}
+.big{font:500 15px var(--mono)}
+.row.v8 .gap{white-space:normal}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>BTC Valuation</h1>
+      <div class="muted small" id="meta">Loading the latest snapshot…</div>
+    </div>
+    <div class="btns"></div>
+  </header>
+  <main id="main" class="wrap" aria-live="polite"></main>
+  <footer>
+    <div><b>What it shows.</b> Each row is a <b>BTC/coin</b> pair: how many of the coin one BTC buys (BTC/BNB 103 = 1 BTC buys 103 BNB). When BTC/coin turns <span class="up">bullish</span>, one BTC buys more of the coin, so the coin is getting <b>cheaper against BTC</b>: a buy zone for the coin. When it turns <span class="dn">bearish</span>, the coin is getting <b>pricier against BTC</b>: a zone to sell the coin back to BTC.</div>
+    <div><b>Score</b> (−100 to +100) weighs the structure of every timeframe: 1H 0.5, 2H 0.75, 4H 1, 8H 1.2, 12H 1.3, 1D 1.5, 1W 2 (bullish +1, bearish −1). <b>Cheap</b> 60 or more · <b>Getting cheaper</b> 20 to 59 · <b>Neutral</b> −19 to 19 · <b>Getting pricier</b> −59 to −20 · <b>Expensive</b> −60 or less. A high BTC/coin number alone is not a buy: a weak coin can keep getting cheaper. Wait for the turn (Al Brooks: trade the break of structure, not the level; Mark Douglas: follow the rule every time). Higher timeframes matter most, so a fresh 1D or 1W flip is the stronger signal; 1H and 2H flips are early and often reverse.</div>
+    <div><b>How structure works.</b> The same engine as the Structure Shift board: structure follows candle <i>closes</i> through confirmed swing points (1H, 2H and 4H: 5-bar pivots, 8H: 4-bar, 12H and 1D: 3-bar, 1W: 2-bar). A close beyond the protected swing that started the current leg is a CHoCH (structure flips); a close beyond the last swing in the trend's direction is a BOS (continuation). "Flips ▲/▼ at" is the BTC/coin close that would flip it.</div>
+    <div><b>Data.</b> Reads only from <b>Market-Data</b>: Binance spot BTCUSDT and &lt;coin&gt;USDT candles (1H, 4H, 1D), the same candles as the Structure Shift board, so nothing extra is fetched. Each BTC/coin candle is BTC ÷ coin for the same hour: open and close are exact; the high and low inside the candle are estimated (checked against Binance's real ETH/BTC pair: same structure direction 93% of the time on 4H, 99% on 1H). 2H is built from 1H, 8H and 12H from 4H, 1W from 1D. Rebuilt with the Structure Shift board every hour.</div>
+  </footer>
+</div>
+
+<script src="ms.js"></script>
+<script>
+(function(){
+const TFS=['1H','2H','4H','8H','12H','1D','1W'];
+const VERD=['Cheap','Getting cheaper','Neutral','Getting pricier','Expensive'];
+const VCLS={'Cheap':'Cheap','Getting cheaper':'gc','Neutral':'Neutral','Getting pricier':'gp','Expensive':'Expensive'};
+const VTXT={'Cheap':'Coin is cheap vs BTC: buy zone','Getting cheaper':'Coin getting cheaper vs BTC','Neutral':'Mixed timeframes: no edge','Getting pricier':'Coin getting pricier vs BTC','Expensive':'Coin is expensive vs BTC: sell zone'};
+let COINS={},LOG=[],META={},ORDER=[],FILTER='all',SORT='board';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=x=>MS.fmt(x);
+const pct=x=>x==null||!isFinite(x)?'-':(x>0?'+':'')+x.toFixed(1)+'%';
+function when(t,withTime){if(!t)return '-';const d=new Date(t*1000);
+  const s=d.toLocaleDateString('en-AU',{day:'2-digit',month:'short',timeZone:'Australia/Sydney'});
+  return withTime?s+' '+d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Australia/Sydney'}):s}
+const arrow=s=>s==='Bullish'?'▲':s==='Bearish'?'▼':'■';
+const cls=s=>s==='Bullish'||s==='Uptrend'?'up':s==='Bearish'||s==='Downtrend'?'dn':'rg';
+const pair=s=>'BTC/'+s;
+// coin price in BTC (1 / ratio), e.g. 0.0324 BTC per ETH
+const inBtc=x=>x>0?MS.fmt(1/x):'-';
+const vp=v=>`<span class="vpill ${VCLS[v.verdict]}">${esc(v.verdict)}</span>`;
+
+async function load(){try{const r=await fetch('data.json',{cache:'no-store'});const s=await r.json();COINS=s.coins||{};META=s.meta||{};ORDER=(META.order||Object.keys(COINS)).filter(k=>COINS[k]);LOG=(s.events||[]).slice()}catch(e){}}
+
+function vCell(c){const v=c.val;return `<div class="vcell"><span>${vp(v)} <span class="num small">${v.score>0?'+':''}${v.score}</span></span><div class="vbar" title="Score ${v.score} (−100 expensive … +100 cheap)"><i style="left:${(v.score+100)/2}%"></i></div><span class="small muted">${v.bull} of ${v.n} TFs bullish</span></div>`}
+function tfCell(c,tf){const x=c.tf[tf];if(!x)return `<div class="tfc"><span class="lab">${tf}</span><span class="muted small">no data</span></div>`;
+  const t=x.shift?`<span class="${x.shift.to==='Bullish'?'up':'dn'}" title="BTC/${esc(c.sym)} flips ${x.shift.to.toLowerCase()} on a ${tf} close ${x.shift.side} ${f(x.shift.level)}">${x.shift.side==='above'?'▲':'▼'}</span> <span class="num">${f(x.shift.level)}</span> ${pct(x.dist_shift)}`:'no flip yet';
+  return `<div class="tfc"><span class="lab">${tf}</span><span><span class="pill ${x.structure}" title="${x.trend}: ${esc(x.why)}">${arrow(x.structure)} ${x.structure==='Bullish'?'Cheaper':x.structure==='Bearish'?'Pricier':'-'}</span>${x.pending?' <span class="pill flag" title="BTC/coin is past the flip level; needs a close">pending</span>':''}</span><span class="trig">${t}</span></div>`}
+const FILTERS=[['all','All'],['cheap','Cheap + getting cheaper'],['pricey','Expensive + getting pricier'],['flip','Fresh 1D/1W flip'],['pend','Flip pending']];
+const SORTS=[['board','Board order'],['cheap','Cheapest first'],['pricey','Priciest first']];
+const fresh=c=>['1D','1W'].some(t=>{const x=c.tf[t],e=x&&x.last_event;return e&&e.kind==='CHoCH'&&(Date.now()/1000-e.t)<(t==='1D'?7:28)*86400});
+function passes(c){if(FILTER==='all')return true;const v=c.val.verdict;
+  if(FILTER==='cheap')return v==='Cheap'||v==='Getting cheaper';if(FILTER==='pricey')return v==='Expensive'||v==='Getting pricier';
+  if(FILTER==='flip')return fresh(c);return TFS.some(t=>c.tf[t]&&c.tf[t].pending)}
+function renderOverview(){
+  const k={};VERD.forEach(v=>k[v]=[]);ORDER.forEach(s=>k[COINS[s].val.verdict].push(s));
+  const sum=VERD.map(v=>`<div class="mcell"><h3>${v}</h3><b class="${v}">${k[v].length}</b><div class="small muted">${VTXT[v]}</div><div class="fchips">${k[v].map(s=>`<button class="fchip" type="button" data-go="${s}">${s}</button>`).join('')||'<span class="muted small">none</span>'}</div></div>`).join('');
+  const chips=FILTERS.map(([key,l])=>`<button class="chip" type="button" data-filter="${key}" aria-pressed="${FILTER===key}">${l}</button>`).join('')
+    +'<span class="sep" aria-hidden="true"></span><span class="lbl">Sort</span>'+SORTS.map(([key,l])=>`<button class="chip" type="button" data-sort="${key}" aria-pressed="${SORT===key}">${l}</button>`).join('');
+  const list=ORDER.filter(s=>passes(COINS[s]));
+  if(SORT==='cheap')list.sort((a,b)=>COINS[b].val.score-COINS[a].val.score);else if(SORT==='pricey')list.sort((a,b)=>COINS[a].val.score-COINS[b].val.score);
+  const rows=list.map(s=>{const c=COINS[s];
+    return `<div class="row v8" data-go="${s}" role="link" tabindex="0" aria-label="Open BTC/${s}"><div class="coin"><b>BTC/${s}</b><span class="num small">${f(c.price)}</span><span class="gap">1 ${s} = ${inBtc(c.price)} BTC</span></div>${vCell(c)}${TFS.map(t=>tfCell(c,t)).join('')}</div>`}).join('')||'<div class="empty">No pairs match this filter.</div>';
+  return `<section class="vsum">${sum}</section><div class="chips" role="group" aria-label="Filter and sort pairs">${chips}</div>
+  <h2>BTC/coin pairs</h2>
+  <section class="board"><div class="row head v8"><div>Pair</div><div>Valuation</div>${TFS.map(t=>`<div>${t}</div>`).join('')}</div>${rows}</section>
+  <section class="wrap" style="gap:8px"><h2>Status changes</h2>${logHtml(LOG)}</section>`}
+function logHtml(list){const L=list.slice().sort((a,b)=>b.t-a.t).slice(0,60);
+  if(!L.length)return '<div class="log"><div class="empty" style="display:block">No changes recorded yet. Each rebuild compares against the previous snapshot and lists valuation changes, structure flips, BOS continuations, trend changes and pending flips here.</div></div>';
+  return '<div class="log">'+L.map(e=>`<div><span class="muted num">${when(e.t,true)}</span><b>BTC/${esc(e.sym)}</b><span>${esc(e.tf)}</span><span>${e.type==='valuation'?`Valuation ${esc(e.from)} → ${vp({verdict:e.to})}`:e.type==='structure'?`<span class="${cls(e.to)}">Structure ${esc(e.from)} → ${esc(e.to)} (${e.to==='Bullish'?'coin cheaper':'coin pricier'})</span>`:e.type==='trend'?`Trend ${esc(e.from)} → <span class="${cls(e.to)}">${esc(e.to)}</span>`:e.type==='pending'?`<span class="rg">Flip to ${esc(e.to)} pending</span>`:`<span class="${cls(e.to)}">BOS</span>`} <span class="muted">${esc(e.note||'')}</span></span></div>`).join('')+'</div>'}
+function tfCard(c,tf){const x=c.tf[tf];if(!x)return `<div class="card"><div class="tfname">${tf}</div><div class="muted">Not enough history yet (needs 30 closed ${tf} candles).</div></div>`;
+  const ev=x.last_event;const evTxt=ev?`${ev.kind} ${ev.dir>0?'up':'down'} on close ${ev.dir>0?'above':'below'} <span class="num">${f(ev.level)}</span> · ${when(ev.t)}`:'none yet';
+  const mean=to=>to==='Bullish'?'coin turns cheaper vs BTC':'coin turns pricier vs BTC';
+  const sh=x.shift?`<div class="trigger ${x.shift.to==='Bullish'?'bull':'bear'}"><b>FLIP TO ${x.shift.to.toUpperCase()}</b> on a ${tf} close ${x.shift.side} <span class="num">${f(x.shift.level)}</span> (${pct(x.dist_shift)}): ${mean(x.shift.to)}, 1 ${esc(c.sym)} = ${inBtc(x.shift.level)} BTC${x.pending?'<div class="pend">BTC/'+esc(c.sym)+' is already past this level. Waiting for the '+tf+' close to confirm.</div>':''}</div>`:'';
+  const ct=x.cont?`<div class="trigger"><b>CONTINUATION (BOS)</b> on a ${tf} close ${x.cont.side} <span class="num">${f(x.cont.level)}</span> (${pct(x.dist_cont)})${x.cont.confirmed?'':' <span class="muted">· leg extreme, no confirmed swing yet</span>'}</div>`:'';
+  const mi=x.minor?`<div class="small muted">Early warning: a ${tf} close ${x.minor.side} the internal swing at <span class="num">${f(x.minor.level)}</span> (${pct((x.minor.level/c.price-1)*100)}) breaks the latest leg before the full flip.</div>`:'';
+  return `<div class="card"><div class="top"><span class="tfname">${tf}</span><span><span class="pill ${x.trend}">${x.trend}</span> <span class="pill ${x.structure}">${arrow(x.structure)} ${x.structure}</span></span></div>
+   <div class="small ${cls(x.structure)}">${x.structure==='Bullish'?'Coin getting cheaper vs BTC':x.structure==='Bearish'?'Coin getting pricier vs BTC':'No structure yet'}</div>
+   <dl class="kv"><dt>Why</dt><dd>${esc(x.why)}</dd><dt>Last event</dt><dd>${evTxt}</dd><dt>Swing highs</dt><dd class="num">${f(x.swings.h[0])} → ${f(x.swings.h[1])}</dd><dt>Swing lows</dt><dd class="num">${f(x.swings.l[0])} → ${f(x.swings.l[1])}</dd><dt>Last close</dt><dd><span class="num">${f(x.close)}</span> <span class="muted small">bar ${when(x.t,true)}</span></dd></dl>
+   ${sh}${ct}${mi}</div>`}
+function zoneHtml(z){return `<div class="z ${z.role}"><div class="zt"><span class="rng">${f(z.lo)} – ${f(z.hi)}</span><span class="small">${pct(z.dist)}</span></div>
+  <div>${z.strength==='Strong'?'<span class="tag str">STRONG</span>':'<span class="tag">MODERATE</span>'}${z.methods.map(m=>`<span class="tag">${m}</span>`).join('')}${z.tfs.map(t=>`<span class="tag">${t}</span>`).join('')}<span class="muted small">score ${z.score}</span></div>
+  <details><summary>${z.labels.length} confluences</summary><ul>${z.labels.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details></div>`}
+function renderCoin(s){const c=COINS[s];if(!c)return renderOverview();const Z=c.zones||{S:[],R:[],IN:[]},v=c.val;
+  return `<button class="btn back" type="button" data-go="overview">← All pairs</button>
+  <div class="dhead"><h1>BTC/${esc(s)}</h1><span class="px">${f(c.price)}</span>${vp(v)}<span class="num">score ${v.score>0?'+':''}${v.score}</span>
+   <span class="muted small">1 BTC buys ${f(c.price)} ${esc(s)} · 1 ${esc(s)} = ${inBtc(c.price)} BTC · ${esc(c.source||'')} · built ${when(c.built,true)} Sydney</span></div>
+  <div class="note">${esc(VTXT[v.verdict])}. ${v.bull} of ${v.n} timeframes show bullish BTC/${esc(s)} structure.</div>
+  <section class="tfgrid">${TFS.map(t=>tfCard(c,t)).join('')}</section>
+  <section class="zones"><div class="wrap" style="gap:8px"><h2>Resistance (BTC/${esc(s)})</h2><div class="small muted">Above: where the coin could stop getting cheaper.</div>${Z.R.length?Z.R.map(zoneHtml).join(''):'<div class="muted">No strong or moderate resistance above.</div>'}</div>
+   <div class="wrap" style="gap:8px"><h2>Support (BTC/${esc(s)})</h2><div class="small muted">Below: where the coin could stop getting pricier.</div>${Z.S.length?Z.S.map(zoneHtml).join(''):'<div class="muted">No strong or moderate support below.</div>'}</div></section>
+  <section class="wrap" style="gap:8px"><h2>BTC/${esc(s)} status changes</h2>${logHtml(LOG.filter(e=>e.sym===s))}</section>
+  <a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(c.symbol||'')}" target="_blank" rel="noopener">Open BTC/${esc(s)} on TradingView</a>`}
+function render(){
+  $('meta').textContent=ORDER.length?`${ORDER.length} BTC/coin pairs · BTC ${META.btc?MS.fmt(META.btc)+' USDT':''} · updated ${when(META.built,true)} Sydney · from Binance BTCUSDT ÷ coin USDT`:'No snapshot yet.';
+  const h=decodeURIComponent((location.hash||'').slice(1));
+  $('main').innerHTML=h&&COINS[h]?renderCoin(h):renderOverview();
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){const k=g.getAttribute('data-go');location.hash=k==='overview'?'':k;if(k==='overview')render();window.scrollTo(0,0);return}
+  const fb=e.target.closest('[data-filter]');if(fb){FILTER=fb.getAttribute('data-filter');render();return}
+  const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
+window.addEventListener('hashchange',render);
+(async function(){await load();render()})();
+})();
+</script>
+<script src="cloud.js"></script>
