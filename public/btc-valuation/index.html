@@ -155,6 +155,7 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 @media (max-width:820px){.vsum{grid-template-columns:repeat(2,minmax(0,1fr))}.row.v8{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 0}.row.v8>div{padding:9px 12px}.vcell{grid-column:1/-1;border-left:0}}
 .big{font:500 15px var(--mono)}
 .row.v8 .gap{white-space:normal}
+.usd{display:block;font:500 11.5px var(--mono);color:var(--muted)}
 </style>
 
 <div class="wrap">
@@ -169,7 +170,7 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
   <footer>
     <div><b>What it shows.</b> Each row is a <b>BTC/coin</b> pair: how many of the coin one BTC buys (BTC/BNB 103 = 1 BTC buys 103 BNB). When BTC/coin turns <span class="up">bullish</span>, one BTC buys more of the coin, so the coin is getting <b>cheaper against BTC</b>: a buy zone for the coin. When it turns <span class="dn">bearish</span>, the coin is getting <b>pricier against BTC</b>: a zone to sell the coin back to BTC.</div>
     <div><b>Score</b> (−100 to +100) weighs the structure of every timeframe: 1H 0.5, 2H 0.75, 4H 1, 8H 1.2, 12H 1.3, 1D 1.5, 1W 2 (bullish +1, bearish −1). <b>Cheap</b> 60 or more · <b>Getting cheaper</b> 20 to 59 · <b>Neutral</b> −19 to 19 · <b>Getting pricier</b> −59 to −20 · <b>Expensive</b> −60 or less. A high BTC/coin number alone is not a buy: a weak coin can keep getting cheaper. Wait for the turn (Al Brooks: trade the break of structure, not the level; Mark Douglas: follow the rule every time). Higher timeframes matter most, so a fresh 1D or 1W flip is the stronger signal; 1H and 2H flips are early and often reverse.</div>
-    <div><b>How structure works.</b> The same engine as the Structure Shift board: structure follows candle <i>closes</i> through confirmed swing points (1H, 2H and 4H: 5-bar pivots, 8H: 4-bar, 12H and 1D: 3-bar, 1W: 2-bar). A close beyond the protected swing that started the current leg is a CHoCH (structure flips); a close beyond the last swing in the trend's direction is a BOS (continuation). "Flips ▲/▼ at" is the BTC/coin close that would flip it.</div>
+    <div><b>How structure works.</b> The same engine as the Structure Shift board: structure follows candle <i>closes</i> through confirmed swing points (1H, 2H and 4H: 5-bar pivots, 8H: 4-bar, 12H and 1D: 3-bar, 1W: 2-bar). A close beyond the protected swing that started the current leg is a CHoCH (structure flips); a close beyond the last swing in the trend's direction is a BOS (continuation). The level under each arrow is the BTC/coin close that would flip it; the dollar figure under it is the <b>coin's price at that level if BTC stays where it is now</b> (BTC price ÷ level). A pair can also reach the level by BTC moving instead: each pair's sheet shows both, the coin's price if BTC stays put and BTC's price if the coin stays put.</div>
     <div><b>Data.</b> Reads only from <b>Market-Data</b>: Binance spot BTCUSDT and &lt;coin&gt;USDT candles (1H, 4H, 1D), the same candles as the Structure Shift board, so nothing extra is fetched. Each BTC/coin candle is BTC ÷ coin for the same hour: open and close are exact; the high and low inside the candle are estimated (checked against Binance's real ETH/BTC pair: same structure direction 93% of the time on 4H, 99% on 1H). 2H is built from 1H, 8H and 12H from 4H, 1W from 1D. Rebuilt with the Structure Shift board every hour.</div>
   </footer>
 </div>
@@ -194,13 +195,18 @@ const cls=s=>s==='Bullish'||s==='Uptrend'?'up':s==='Bearish'||s==='Downtrend'?'d
 const pair=s=>'BTC/'+s;
 // coin price in BTC (1 / ratio), e.g. 0.0324 BTC per ETH
 const inBtc=x=>x>0?MS.fmt(1/x):'-';
+// coin USD price when BTC/coin reaches level L, if BTC stays at today's price; and BTC's price if the coin stays put
+const BTCPX=()=>META.btc||null;
+const usd=x=>x==null||!isFinite(x)?'-':'$'+MS.fmt(x);
+const coinAt=L=>BTCPX()&&L>0?BTCPX()/L:null;
+const btcAt=(c,L)=>BTCPX()&&c.price>0&&L>0?BTCPX()/c.price*L:null;
 const vp=v=>`<span class="vpill ${VCLS[v.verdict]}">${esc(v.verdict)}</span>`;
 
 async function load(){try{const r=await fetch('data.json',{cache:'no-store'});const s=await r.json();COINS=s.coins||{};META=s.meta||{};ORDER=(META.order||Object.keys(COINS)).filter(k=>COINS[k]);LOG=(s.events||[]).slice()}catch(e){}}
 
 function vCell(c){const v=c.val;return `<div class="vcell"><span>${vp(v)} <span class="num small">${v.score>0?'+':''}${v.score}</span></span><div class="vbar" title="Score ${v.score} (−100 expensive … +100 cheap)"><i style="left:${(v.score+100)/2}%"></i></div><span class="small muted">${v.bull} of ${v.n} TFs bullish</span></div>`}
 function tfCell(c,tf){const x=c.tf[tf];if(!x)return `<div class="tfc"><span class="lab">${tf}</span><span class="muted small">no data</span></div>`;
-  const t=x.shift?`<span class="${x.shift.to==='Bullish'?'up':'dn'}" title="BTC/${esc(c.sym)} flips ${x.shift.to.toLowerCase()} on a ${tf} close ${x.shift.side} ${f(x.shift.level)}">${x.shift.side==='above'?'▲':'▼'}</span> <span class="num">${f(x.shift.level)}</span> ${pct(x.dist_shift)}`:'no flip yet';
+  const t=x.shift?`<span class="${x.shift.to==='Bullish'?'up':'dn'}" title="BTC/${esc(c.sym)} flips ${x.shift.to.toLowerCase()} on a ${tf} close ${x.shift.side} ${f(x.shift.level)}">${x.shift.side==='above'?'▲':'▼'}</span> <span class="num">${f(x.shift.level)}</span> ${pct(x.dist_shift)}<span class="usd" title="${esc(c.sym)} price when BTC/${esc(c.sym)} reaches ${f(x.shift.level)}, if BTC stays at ${usd(BTCPX())}">${esc(c.sym)} ${usd(coinAt(x.shift.level))}</span>`:'no flip yet';
   return `<div class="tfc"><span class="lab">${tf}</span><span><span class="pill ${x.structure}" title="${x.trend}: ${esc(x.why)}">${arrow(x.structure)} ${x.structure==='Bullish'?'Cheaper':x.structure==='Bearish'?'Pricier':'-'}</span>${x.pending?' <span class="pill flag" title="BTC/coin is past the flip level; needs a close">pending</span>':''}</span><span class="trig">${t}</span></div>`}
 const FILTERS=[['all','All'],['cheap','Cheap + getting cheaper'],['pricey','Expensive + getting pricier'],['flip','Fresh 1D/1W flip'],['pend','Flip pending']];
 const SORTS=[['board','Board order'],['cheap','Cheapest first'],['pricey','Priciest first']];
@@ -216,7 +222,7 @@ function renderOverview(){
   const list=ORDER.filter(s=>passes(COINS[s]));
   if(SORT==='cheap')list.sort((a,b)=>COINS[b].val.score-COINS[a].val.score);else if(SORT==='pricey')list.sort((a,b)=>COINS[a].val.score-COINS[b].val.score);
   const rows=list.map(s=>{const c=COINS[s];
-    return `<div class="row v8" data-go="${s}" role="link" tabindex="0" aria-label="Open BTC/${s}"><div class="coin"><b>BTC/${s}</b><span class="num small">${f(c.price)}</span><span class="gap">1 ${s} = ${inBtc(c.price)} BTC</span></div>${vCell(c)}${TFS.map(t=>tfCell(c,t)).join('')}</div>`}).join('')||'<div class="empty">No pairs match this filter.</div>';
+    return `<div class="row v8" data-go="${s}" role="link" tabindex="0" aria-label="Open BTC/${s}"><div class="coin"><b>BTC/${s}</b><span class="num small">${f(c.price)}</span><span class="gap">1 ${s} = ${inBtc(c.price)} BTC · ${usd(coinAt(c.price))}</span></div>${vCell(c)}${TFS.map(t=>tfCell(c,t)).join('')}</div>`}).join('')||'<div class="empty">No pairs match this filter.</div>';
   return `<section class="vsum">${sum}</section><div class="chips" role="group" aria-label="Filter and sort pairs">${chips}</div>
   <h2>BTC/coin pairs</h2>
   <section class="board"><div class="row head v8"><div>Pair</div><div>Valuation</div>${TFS.map(t=>`<div>${t}</div>`).join('')}</div>${rows}</section>
@@ -224,23 +230,26 @@ function renderOverview(){
 function logHtml(list){const L=list.slice().sort((a,b)=>b.t-a.t).slice(0,60);
   if(!L.length)return '<div class="log"><div class="empty" style="display:block">No changes recorded yet. Each rebuild compares against the previous snapshot and lists valuation changes, structure flips, BOS continuations, trend changes and pending flips here.</div></div>';
   return '<div class="log">'+L.map(e=>`<div><span class="muted num">${when(e.t,true)}</span><b>BTC/${esc(e.sym)}</b><span>${esc(e.tf)}</span><span>${e.type==='valuation'?`Valuation ${esc(e.from)} → ${vp({verdict:e.to})}`:e.type==='structure'?`<span class="${cls(e.to)}">Structure ${esc(e.from)} → ${esc(e.to)} (${e.to==='Bullish'?'coin cheaper':'coin pricier'})</span>`:e.type==='trend'?`Trend ${esc(e.from)} → <span class="${cls(e.to)}">${esc(e.to)}</span>`:e.type==='pending'?`<span class="rg">Flip to ${esc(e.to)} pending</span>`:`<span class="${cls(e.to)}">BOS</span>`} <span class="muted">${esc(e.note||'')}</span></span></div>`).join('')+'</div>'}
+function lvl(c,L){return `<div class="small">At this level: <b>${esc(c.sym)} ${usd(coinAt(L))}</b> if BTC stays at ${usd(BTCPX())}, or <b>BTC ${usd(btcAt(c,L))}</b> if ${esc(c.sym)} stays at ${usd(coinAt(c.price))} · 1 ${esc(c.sym)} = ${inBtc(L)} BTC</div>`}
 function tfCard(c,tf){const x=c.tf[tf];if(!x)return `<div class="card"><div class="tfname">${tf}</div><div class="muted">Not enough history yet (needs 30 closed ${tf} candles).</div></div>`;
   const ev=x.last_event;const evTxt=ev?`${ev.kind} ${ev.dir>0?'up':'down'} on close ${ev.dir>0?'above':'below'} <span class="num">${f(ev.level)}</span> · ${when(ev.t)}`:'none yet';
   const mean=to=>to==='Bullish'?'coin turns cheaper vs BTC':'coin turns pricier vs BTC';
-  const sh=x.shift?`<div class="trigger ${x.shift.to==='Bullish'?'bull':'bear'}"><b>FLIP TO ${x.shift.to.toUpperCase()}</b> on a ${tf} close ${x.shift.side} <span class="num">${f(x.shift.level)}</span> (${pct(x.dist_shift)}): ${mean(x.shift.to)}, 1 ${esc(c.sym)} = ${inBtc(x.shift.level)} BTC${x.pending?'<div class="pend">BTC/'+esc(c.sym)+' is already past this level. Waiting for the '+tf+' close to confirm.</div>':''}</div>`:'';
-  const ct=x.cont?`<div class="trigger"><b>CONTINUATION (BOS)</b> on a ${tf} close ${x.cont.side} <span class="num">${f(x.cont.level)}</span> (${pct(x.dist_cont)})${x.cont.confirmed?'':' <span class="muted">· leg extreme, no confirmed swing yet</span>'}</div>`:'';
-  const mi=x.minor?`<div class="small muted">Early warning: a ${tf} close ${x.minor.side} the internal swing at <span class="num">${f(x.minor.level)}</span> (${pct((x.minor.level/c.price-1)*100)}) breaks the latest leg before the full flip.</div>`:'';
+  const sh=x.shift?`<div class="trigger ${x.shift.to==='Bullish'?'bull':'bear'}"><b>FLIP TO ${x.shift.to.toUpperCase()}</b> on a ${tf} close ${x.shift.side} <span class="num">${f(x.shift.level)}</span> (${pct(x.dist_shift)}): ${mean(x.shift.to)}.${lvl(c,x.shift.level)}${x.pending?'<div class="pend">BTC/'+esc(c.sym)+' is already past this level. Waiting for the '+tf+' close to confirm.</div>':''}</div>`:'';
+  const ct=x.cont?`<div class="trigger"><b>CONTINUATION (BOS)</b> on a ${tf} close ${x.cont.side} <span class="num">${f(x.cont.level)}</span> (${pct(x.dist_cont)})${x.cont.confirmed?'':' <span class="muted">· leg extreme, no confirmed swing yet</span>'}.${lvl(c,x.cont.level)}</div>`:'';
+  const mi=x.minor?`<div class="small muted">Early warning: a ${tf} close ${x.minor.side} the internal swing at <span class="num">${f(x.minor.level)}</span> (${pct((x.minor.level/c.price-1)*100)}) breaks the latest leg before the full flip: ${esc(c.sym)} ${usd(coinAt(x.minor.level))} at today's BTC.</div>`:'';
   return `<div class="card"><div class="top"><span class="tfname">${tf}</span><span><span class="pill ${x.trend}">${x.trend}</span> <span class="pill ${x.structure}">${arrow(x.structure)} ${x.structure}</span></span></div>
    <div class="small ${cls(x.structure)}">${x.structure==='Bullish'?'Coin getting cheaper vs BTC':x.structure==='Bearish'?'Coin getting pricier vs BTC':'No structure yet'}</div>
    <dl class="kv"><dt>Why</dt><dd>${esc(x.why)}</dd><dt>Last event</dt><dd>${evTxt}</dd><dt>Swing highs</dt><dd class="num">${f(x.swings.h[0])} → ${f(x.swings.h[1])}</dd><dt>Swing lows</dt><dd class="num">${f(x.swings.l[0])} → ${f(x.swings.l[1])}</dd><dt>Last close</dt><dd><span class="num">${f(x.close)}</span> <span class="muted small">bar ${when(x.t,true)}</span></dd></dl>
    ${sh}${ct}${mi}</div>`}
+let ZS='';
 function zoneHtml(z){return `<div class="z ${z.role}"><div class="zt"><span class="rng">${f(z.lo)} – ${f(z.hi)}</span><span class="small">${pct(z.dist)}</span></div>
+  <div class="small">${esc(ZS)} ${usd(coinAt(z.hi))} – ${usd(coinAt(z.lo))} at today's BTC</div>
   <div>${z.strength==='Strong'?'<span class="tag str">STRONG</span>':'<span class="tag">MODERATE</span>'}${z.methods.map(m=>`<span class="tag">${m}</span>`).join('')}${z.tfs.map(t=>`<span class="tag">${t}</span>`).join('')}<span class="muted small">score ${z.score}</span></div>
   <details><summary>${z.labels.length} confluences</summary><ul>${z.labels.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details></div>`}
-function renderCoin(s){const c=COINS[s];if(!c)return renderOverview();const Z=c.zones||{S:[],R:[],IN:[]},v=c.val;
+function renderCoin(s){const c=COINS[s];if(!c)return renderOverview();ZS=s;const Z=c.zones||{S:[],R:[],IN:[]},v=c.val;
   return `<button class="btn back" type="button" data-go="overview">← All pairs</button>
   <div class="dhead"><h1>BTC/${esc(s)}</h1><span class="px">${f(c.price)}</span>${vp(v)}<span class="num">score ${v.score>0?'+':''}${v.score}</span>
-   <span class="muted small">1 BTC buys ${f(c.price)} ${esc(s)} · 1 ${esc(s)} = ${inBtc(c.price)} BTC · ${esc(c.source||'')} · built ${when(c.built,true)} Sydney</span></div>
+   <span class="muted small">1 BTC buys ${f(c.price)} ${esc(s)} · 1 ${esc(s)} = ${inBtc(c.price)} BTC = ${usd(coinAt(c.price))} · ${esc(c.source||'')} · built ${when(c.built,true)} Sydney</span></div>
   <div class="note">${esc(VTXT[v.verdict])}. ${v.bull} of ${v.n} timeframes show bullish BTC/${esc(s)} structure.</div>
   <section class="tfgrid">${TFS.map(t=>tfCard(c,t)).join('')}</section>
   <section class="zones"><div class="wrap" style="gap:8px"><h2>Resistance (BTC/${esc(s)})</h2><div class="small muted">Above: where the coin could stop getting cheaper.</div>${Z.R.length?Z.R.map(zoneHtml).join(''):'<div class="muted">No strong or moderate resistance above.</div>'}</div>
