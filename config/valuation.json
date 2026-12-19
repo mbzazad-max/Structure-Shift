@@ -211,5 +211,249 @@
     200
    ]
   ]
+ },
+ "altfg": {
+  "_about": "Alt Fear & Greed vs BTC tab (19 Dec 2026, build/altfg.js). Score 0-100 = w.valuation*Valuation + w.breadth*Breadth + w.speed*Speed (each 0-100, high = alts greedy/expensive vs BTC). Weights fitted on data before 2024 and checked on 2024-26 (walk-forward); Speed failed (no edge) so it is shown but weighted 0. Cut-offs: score <= ef Extreme fear, <= fear Fear, >= greed Greed, >= eg Extreme greed.",
+  "w": {
+   "valuation": 0.5,
+   "breadth": 0.5,
+   "speed": 0
+  },
+  "cut": {
+   "ef": 15,
+   "fear": 25,
+   "greed": 65,
+   "eg": 80
+  },
+  "min_pairs": 8,
+  "backtest": {
+   "run": "2026-12-19",
+   "from": "2019-09-03",
+   "to": "2026-12-18",
+   "target": "median coin/BTC return of the board pairs over the next 30 and 90 days",
+   "corr": {
+    "valuation": -0.117,
+    "breadth": -0.124,
+    "speed": -0.017,
+    "_about": "Spearman vs forward 30D/90D alt/BTC (avg), before 2024; negative = contrarian (greed precedes alts losing to BTC)"
+   },
+   "weights_test": {
+    "chosen": "0.5/0.5/0 train -0.128, test 2024+ -0.182",
+    "plan": "0.5/0.3/0.2 train -0.109, test -0.153"
+   },
+   "cols": [
+    "zone",
+    "days",
+    "fwd30",
+    "fwd90",
+    "win90"
+   ],
+   "zones_all": [
+    [
+     "Extreme fear",
+     133,
+     7.4,
+     5.9,
+     65
+    ],
+    [
+     "Fear",
+     349,
+     -1.7,
+     -5.7,
+     37
+    ],
+    [
+     "Neutral",
+     1748,
+     -4.4,
+     -7.2,
+     32
+    ],
+    [
+     "Greed",
+     299,
+     -3.2,
+     -9.4,
+     32
+    ],
+    [
+     "Extreme greed",
+     135,
+     -5.8,
+     -15.4,
+     22
+    ],
+    [
+     "All days",
+     2664,
+     -3.4,
+     -7.1,
+     34
+    ]
+   ],
+   "zones_train": [
+    [
+     "Extreme fear",
+     99,
+     7.4,
+     6.5,
+     74
+    ],
+    [
+     "Fear",
+     177,
+     2.6,
+     2.7,
+     59
+    ],
+    [
+     "Neutral",
+     987,
+     -3.7,
+     -7,
+     36
+    ],
+    [
+     "Greed",
+     217,
+     -2.1,
+     -6.9,
+     37
+    ],
+    [
+     "Extreme greed",
+     100,
+     -0.4,
+     -10.8,
+     26
+    ],
+    [
+     "All days",
+     1580,
+     -2.2,
+     -5,
+     41
+    ]
+   ],
+   "zones_test": [
+    [
+     "Extreme fear",
+     34,
+     5.2,
+     -6.3,
+     38
+    ],
+    [
+     "Fear",
+     172,
+     -3.5,
+     -10.7,
+     15
+    ],
+    [
+     "Neutral",
+     761,
+     -4.9,
+     -7.8,
+     27
+    ],
+    [
+     "Greed",
+     82,
+     -9.7,
+     -18.1,
+     14
+    ],
+    [
+     "Extreme greed",
+     35,
+     -13,
+     -37.7,
+     0
+    ],
+    [
+     "All days",
+     1084,
+     -5.1,
+     -9.6,
+     24
+    ]
+   ],
+   "quad_cols": [
+    "market",
+    "alts",
+    "days",
+    "alt_btc_90",
+    "btc_usd_90"
+   ],
+   "quad": [
+    [
+     "fear",
+     "fear",
+     255,
+     -4.4,
+     -0.7
+    ],
+    [
+     "fear",
+     "neutral",
+     853,
+     -5.9,
+     9.7
+    ],
+    [
+     "fear",
+     "greed",
+     148,
+     -7.3,
+     -4.9
+    ],
+    [
+     "neutral",
+     "fear",
+     78,
+     -2.8,
+     11.3
+    ],
+    [
+     "neutral",
+     "neutral",
+     320,
+     -11,
+     9.9
+    ],
+    [
+     "neutral",
+     "greed",
+     55,
+     -16.7,
+     -17.6
+    ],
+    [
+     "greed",
+     "fear",
+     149,
+     2.2,
+     6.1
+    ],
+    [
+     "greed",
+     "neutral",
+     574,
+     -9.1,
+     3.5
+    ],
+    [
+     "greed",
+     "greed",
+     231,
+     -13,
+     -1.6
+    ]
+   ],
+   "corr_market": 0.19,
+   "btc_all90": 6.1
+  }
  }
 }

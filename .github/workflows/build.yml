@@ -55,11 +55,15 @@ jobs:
         run: node build/valuation.js md ${{ (inputs.force || github.event_name == 'push') && '--force' || '' }}
       - name: Valuation test
         run: node tests/valuation.js md
+      - name: Build the Alt Fear & Greed tab (alt vs BTC score from the valuation board + CoinMarketCap / alternative.me F&G)
+        run: node build/altfg.js md
+      - name: Alt Fear & Greed test
+        run: node tests/altfg.js md
       - name: Save the new board (one commit)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json
+          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git commit -q -m "Board build $(node -p "require('./public/freshness.json').generated")"
           for i in 1 2 3 4 5; do git push -q origin HEAD:main && exit 0; git pull -q --rebase origin main; sleep $((i*2)); done

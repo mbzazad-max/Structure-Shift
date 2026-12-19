@@ -174,6 +174,23 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 .xwrap .stab td,.xwrap .stab th{padding:7px 10px}
 .stab tr.go{cursor:pointer}.stab tr.go:hover{background:var(--soft)}
 .usd{display:block;font:500 11.5px var(--mono);color:var(--muted)}
+/* Alt Fear & Greed tab (19 Dec 2026) */
+.fgtop{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.fgtop{grid-template-columns:minmax(0,1fr)}}
+.fgnum{font:700 44px/1 var(--display)}
+.fgz{font:700 14px/1.3 var(--display);letter-spacing:.04em;text-transform:uppercase}
+.zEF,.zF{color:var(--bull)} .zN{color:var(--rng)} .zG,.zEG{color:var(--bear)}
+.fgbar{position:relative;height:10px;border-radius:9px;background:linear-gradient(90deg,var(--bull) 0%,var(--bull-bg) 25%,var(--soft) 50%,var(--bear-bg) 75%,var(--bear) 100%)}
+.fgbar i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.fgbar b{position:absolute;top:-4px;width:2px;height:18px;margin-left:-1px;background:var(--muted);opacity:.7}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.parts{grid-template-columns:minmax(0,1fr)}}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.chart svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.chart .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.chart .lg i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tip{font:500 12.5px var(--mono);color:var(--ink);min-height:1.5em}
+.stab td.zc{font-weight:600}
 </style>
 
 <div class="wrap">
@@ -314,22 +331,88 @@ function renderX(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>
   ${sec('Crossed in the last '+XW+' days',rec.length+' cross'+(rec.length===1?'':'es')+' · '+vs+' on '+lbl+' closes','<th>Pair</th><th>Cross</th><th>Date</th><th class="r">'+vs+' now</th>',recRows,'No '+lbl+' '+P.fast+' / '+P.slow+' cross in the last '+XW+' days.')}
   ${sec('Could cross next','crossing now, within '+soonMax+' '+(wk?'weeks':'days')+' at the last 5 '+(wk?'weeks’':'days’')+' pace, or gap under 1%','<th>Pair</th><th>Would be</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>When</th>',soonRows,'Nothing close to crossing.')}
   ${sec('All pairs',P.fast+' SMA vs '+P.slow+' SMA on '+lbl+' closes','<th>Pair</th><th>State</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>Cross in</th>',allRows,'No pairs.')}`}
+/* ---------- Alt Fear & Greed tab (fg.json from build/altfg.js) ---------- */
+let FG=null,FGR=1095;
+async function loadFg(){try{const r=await fetch('fg.json',{cache:'no-store'});FG=await r.json()}catch(e){}}
+const ZC={'Extreme fear':'zEF','Fear':'zF','Neutral':'zN','Greed':'zG','Extreme greed':'zEG'};
+const mz=v=>v==null?null:v<=24?'Extreme fear':v<=44?'Fear':v<=55?'Neutral':v<=75?'Greed':'Extreme greed';
+const zcls=z=>ZC[z]||'zN';
+const sg=x=>x==null?'–':(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(1)+'%';
+function fgBar(v,cuts){return `<div class="fgbar" role="img" aria-label="${v} of 100">${(cuts||[]).map(c=>`<b style="left:${c}%"></b>`).join('')}<i style="left:${Math.max(0,Math.min(100,v))}%"></i></div>`}
+function fgChart(){const H=FG.hist,n=H.length,from=FGR?H[n-1][0]-FGR*86400:0,P=H.filter(h=>h[0]>=from);if(P.length<2)return '';
+  const W=900,Ht=250,l=34,r=10,t=10,b=24,x0=P[0][0],x1=P[P.length-1][0],X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(100-v)/100*(Ht-t-b);
+  const line=k=>{let d='',pen=false;P.forEach(h=>{if(h[k]==null){pen=false;return}d+=(pen?'L':'M')+X(h[0]).toFixed(1)+' '+Y(h[k]).toFixed(1);pen=true});return d};
+  const C=FG.cut,band=(a,z,c)=>`<rect x="${l}" y="${Y(z)}" width="${W-l-r}" height="${Y(a)-Y(z)}" fill="var(${c})" opacity=".55"/>`;
+  const yrs=[];for(let y=new Date(x0*1000).getUTCFullYear()+1;;y++){const ts=Date.UTC(y,0,1)/1000;if(ts>x1)break;yrs.push([ts,y])}
+  const mons=FGR&&FGR<=400?(()=>{const o=[];const d=new Date(x0*1000);for(let m=d.getUTCMonth()+1,y=d.getUTCFullYear();;m++){if(m>11){m=0;y++}const ts=Date.UTC(y,m,1)/1000;if(ts>x1)break;o.push([ts,['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m]+(m===0?' '+y:'')])}return o})():yrs;
+  return `<div class="chart"><div class="lg"><span><i style="background:var(--acc)"></i>Alt F&amp;G vs BTC</span><span><i style="background:var(--muted)"></i>Market F&amp;G (alternative.me, USD)</span><span style="margin-left:auto">${[[365,'1Y'],[1095,'3Y'],[0,'All']].map(([d,lb])=>`<button class="chip" type="button" data-fgr="${d}" aria-pressed="${FGR===d}">${lb}</button>`).join(' ')}</span></div>
+  <svg viewBox="0 0 ${W} ${Ht}" id="fgsvg" data-x0="${x0}" data-x1="${x1}" aria-label="Alt Fear and Greed history">
+   ${band(0,C.ef,'--bull-bg')}${band(C.eg,100,'--bear-bg')}
+   ${[0,25,50,75,100].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v}</text>`).join('')}
+   ${mons.map(([ts,lb])=>`<text x="${X(ts)}" y="${Ht-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${lb}</text>`).join('')}
+   <path d="${line(6)}" fill="none" stroke="var(--muted)" stroke-width="1.2" opacity=".8"/>
+   <path d="${line(1)}" fill="none" stroke="var(--acc)" stroke-width="2"/>
+   <line id="fgcur" x1="0" x2="0" y1="${t}" y2="${Ht-b}" stroke="var(--ink)" stroke-width="1" opacity="0"/>
+  </svg><div class="tip" id="fgtip">Hover or tap the chart for a day's reading. Green band = alt Extreme fear (≤ ${C.ef}), red band = alt Extreme greed (≥ ${C.eg}).</div></div>`}
+function fgTip(ev){const sv=$('fgsvg');if(!sv||!FG)return;const R=sv.getBoundingClientRect(),W=900,l=34,r=10,x0=+sv.dataset.x0,x1=+sv.dataset.x1;
+  const vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;const ts=x0+(vx-l)/(W-l-r)*(x1-x0);let best=null;
+  for(const h of FG.hist){if(h[0]<x0)continue;if(!best||Math.abs(h[0]-ts)<Math.abs(best[0]-ts))best=h}if(!best)return;
+  const c=$('fgcur');c.setAttribute('x1',l+(best[0]-x0)/(x1-x0)*(W-l-r));c.setAttribute('x2',c.getAttribute('x1'));c.setAttribute('opacity','.5');
+  $('fgtip').innerHTML=`${dU(best[0])} · Alt F&amp;G <b class="${zcls(fgZone(best[1]))}">${best[1].toFixed(0)} ${fgZone(best[1])}</b> · valuation ${best[2].toFixed(0)} · breadth ${best[3].toFixed(0)} · speed ${best[4].toFixed(0)} · ${best[5]} pairs · market F&amp;G ${best[6]==null?'–':best[6]}`}
+const fgZone=s=>{const C=FG.cut;return s<=C.ef?'Extreme fear':s<=C.fear?'Fear':s<C.greed?'Neutral':s<C.eg?'Greed':'Extreme greed'};
+function quadRead(alt,mkt){if(!FG.backtest)return '';const a=alt<=FG.cut.fear?'fear':alt>=FG.cut.greed?'greed':'neutral',m=mkt==null?null:mkt<45?'fear':mkt>55?'greed':'neutral';if(!m)return '';
+  const q=FG.backtest.quad.find(x=>x[0]===m&&x[1]===a);const txt={'greed|fear':'Market greedy but alts cheap vs BTC: in the past the best mix for alts (they beat BTC) and BTC also rose.',
+   'greed|greed':'Market and alts both greedy: in the past the worst mix: alts lost to BTC and BTC itself fell.',
+   'fear|greed':'Market fearful but alts expensive vs BTC (alts holding up while BTC falls): in the past alts usually caught down later and BTC kept falling.',
+   'fear|fear':'Market and alts both fearful: in the past no clear edge either way.',
+   'neutral|greed':'Alts expensive vs BTC with a neutral market: in the past alts lost to BTC and BTC fell.',
+   'neutral|fear':'Alts cheap vs BTC with a neutral market: in the past BTC rose and alts roughly kept pace.'}[m+'|'+a]||'Neither side is extreme: little edge.';
+  return `<div class="note"><b>Together:</b> ${txt}${q?` <span class="muted">(${q[2]} past days in this mix: next 90 days median alts vs BTC ${sg(q[3])}, BTC in USD ${sg(q[4])}; all days ${sg(FG.backtest.zones_all[5][3])} and ${sg(FG.backtest.btc_all90)}.)</span>`:''}</div>`}
+function btTable(rows,title){return `<div class="xsec"><h3>${title}</h3><div class="xwrap"><table class="stab"><thead><tr><th>Alt zone</th><th class="r">Days</th><th class="r">Next 30D alts vs BTC</th><th class="r">Next 90D</th><th class="r">90D alts beat BTC</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="zc ${zcls(r[0])}">${r[0]}</td><td class="r num">${r[1]}</td><td class="r num ${r[2]>0?'up':'dn'}">${sg(r[2])}</td><td class="r num ${r[3]>0?'up':'dn'}">${sg(r[3])}</td><td class="r num">${r[4]==null?'–':r[4]+'%'}</td></tr>`).join('')}</tbody></table></div></div>`}
+function renderFg(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed snapshot yet.</div>';const N=FG.now,C=FG.cut,M=FG.market||{},cmc=M.cmc,am=M.altme,BT=FG.backtest;
+  const cz=cmc?mz(cmc.v):null,az=am?mz(am.v):null;
+  const ZT={'Extreme fear':'Alts are cheap and beaten down vs BTC.','Fear':'Alts are weak vs BTC.','Neutral':'No extreme between alts and BTC.','Greed':'Alts are running ahead of BTC.','Extreme greed':'Alts are stretched vs BTC: the zone to take alt profits back into BTC.'};
+  const P=(FG.pairs||[]).filter(p=>p.chg7!=null).sort((a,b)=>b.chg7-a.chg7);
+  const ch=L=>L.map(p=>`<button class="fchip" type="button" data-go="${esc(p.sym)}">${esc(p.sym)} <span class="d ${p.chg7>0?'dn':'up'}">${sg(p.chg7)}</span></button>`).join('');
+  const part=(k,lb,v,w,txt)=>`<div class="mcell"><h3>${lb} <span class="muted" style="text-transform:none;letter-spacing:0">· weight ${Math.round(w*100)}%</span></h3><b class="num" style="font-size:24px">${v==null?'–':v.toFixed(0)}</b>${fgBar(v||0)}<div class="small muted">${txt}</div></div>`;
+  return `<div class="note"><b>Alt Fear &amp; Greed vs BTC.</b> One 0–100 reading for the 35 coins on this board, measured <b>against BTC</b>, not in dollars. Low = alts cheap and weak vs BTC (fear in alts); high = alts expensive and running ahead of BTC (greed in alts). Next to it, the usual Fear &amp; Greed shows the mood of the whole market in USD.</div>
+  <section class="fgtop">
+   <div class="card"><h3>Alt F&amp;G vs BTC</h3><div><span class="fgnum">${N.score.toFixed(0)}</span> <span class="fgz ${zcls(N.zone)}">${N.zone}</span></div>${fgBar(N.score,[C.ef,C.fear,C.greed,C.eg])}<div class="small">${ZT[N.zone]}</div><div class="small muted">${N.n} pairs · ${when(N.t,true)} Sydney</div></div>
+   <div class="card"><h3>CoinMarketCap Fear &amp; Greed</h3>${cmc?`<div><span class="fgnum">${cmc.v}</span> <span class="fgz ${zcls(cz)}">${esc(cmc.label||cz)}</span></div>${fgBar(cmc.v)}<div class="small">Whole crypto market mood, in USD.</div><div class="small muted">CoinMarketCap via Market-Data · ${dU(cmc.t)} · kept since 13 Nov 2026</div>`:'<div class="muted">No CoinMarketCap reading in Market-Data yet.</div>'}</div>
+   <div class="card"><h3>Crypto Fear &amp; Greed (alternative.me)</h3>${am?`<div><span class="fgnum">${am.v}</span> <span class="fgz ${zcls(az)}">${az}</span></div>${fgBar(am.v)}<div class="small">Same idea as CoinMarketCap's, with history back to 2018, so the chart and the test use it.</div><div class="small muted">Data from alternative.me · ${dU(am.t)}</div>`:'<div class="muted">No reading.</div>'}</div>
+  </section>
+  ${quadRead(N.score,am?am.v:cmc?cmc.v:null)}
+  <section class="parts">
+   ${part('val','Valuation',N.val,FG.weights.valuation,'Average BTC Valuation score turned to 0–100: all pairs Expensive (bearish BTC/coin) = 100, all Cheap = 0. Uses the live board.')}
+   ${part('br','Breadth',N.breadth,FG.weights.breadth,'% of pairs whose BTC/coin daily close is below its 50-day SMA, i.e. the coin is above its 50-day average against BTC.')}
+   ${part('sp','Speed (info only)',N.speed,FG.weights.speed,`Median 7-day coin vs BTC move (${sg(N.med7)}), ranked against the last 2 years. Kept on view, but the backtest found no edge in it, so it does not count in the score.`)}
+  </section>
+  ${fgChart()}
+  <section class="zones"><div class="xsec"><h3>Beat BTC most in 7 days <small>(greed leaders)</small></h3><div class="fchips">${ch(P.slice(0,10))}</div></div><div class="xsec"><h3>Lost to BTC most in 7 days <small>(fear leaders)</small></h3><div class="fchips">${ch(P.slice(-10).reverse())}</div></div></section>
+  ${BT?`<h2>Backtest</h2><div class="small muted">${esc(BT.from)} to ${esc(BT.to)}, one reading a day from closed candles only. Result = ${esc(BT.target)}. Weights were fitted on days before 2024 and then checked on 2024–26 without changes. Alts lost to BTC on most days in this period, so compare each zone with the “All days” row.</div>
+  <section class="zones">${btTable(BT.zones_train,'Before 2024 (fitting period)')}${btTable(BT.zones_test,'2024–2026 (unseen test)')}</section>
+  ${btTable(BT.zones_all,'All days')}
+  <div class="xsec"><h3>Alt F&amp;G together with market F&amp;G <small>market fear &lt; 45, greed &gt; 55 (alternative.me) · alt fear ≤ ${C.fear}, greed ≥ ${C.greed}</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Market</th><th>Alts vs BTC</th><th class="r">Days</th><th class="r">Next 90D alts vs BTC</th><th class="r">Next 90D BTC in USD</th></tr></thead><tbody>${BT.quad.map(q=>`<tr><td>${q[0]}</td><td>${q[1]}</td><td class="r num">${q[2]}</td><td class="r num ${q[3]>0?'up':'dn'}">${sg(q[3])}</td><td class="r num ${q[4]>0?'up':'dn'}">${sg(q[4])}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="small muted"><b>What the test says.</b> The greed side is the reliable one: in Extreme greed alts went on to lose to BTC in both periods (2024–26: ${sg(BT.zones_test[4][3])} over 90 days, beat BTC ${BT.zones_test[4][4]}% of the time). The fear side helped before 2024 but not in 2024–26, when cheap alts kept getting cheaper over 90 days (only a 30-day bounce). The alt reading and the market reading only loosely agree (rank correlation ${BT.corr_market}), so they carry different information. Coins are today's 35 survivors, and daily readings overlap, so treat the numbers as a guide. As on the Structure tab: a cheap reading alone is not a buy, wait for the BTC/coin structure to turn (Brooks), and follow the rule every time (Douglas).</div>`:''}`}
 function render(){
   $('meta').textContent=ORDER.length?`${ORDER.length} BTC/coin pairs · BTC ${META.btc?MS.fmt(META.btc)+' USDT':''} · updated ${when(META.built,true)} Sydney · from Binance BTCUSDT ÷ coin USDT`:'No snapshot yet.';
   const h=decodeURIComponent((location.hash||'').slice(1));
-  const tab=h==='sma'?'sma':h==='crosses'?'x':'s';
-  const bar=`<div class="tabs" role="tablist">${[['s','Structure',''],['sma','SMA','sma'],['x','Golden / Death cross','crosses']].map(([k,l,hh])=>`<button type="button" role="tab" data-tab="${hh}" aria-selected="${tab===k&&!(h&&COINS[h])}">${l}</button>`).join('')}</div>`;
-  $('main').innerHTML=bar+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():renderOverview());
+  const tab=h==='sma'?'sma':h==='crosses'?'x':h==='altfg'?'fg':'s';
+  const bar=`<div class="tabs" role="tablist">${[['s','Structure',''],['sma','SMA','sma'],['x','Golden / Death cross','crosses'],['fg','Alt Fear & Greed','altfg']].map(([k,l,hh])=>`<button type="button" role="tab" data-tab="${hh}" aria-selected="${tab===k&&!(h&&COINS[h])}">${l}</button>`).join('')}</div>`;
+  $('main').innerHTML=bar+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():tab==='fg'?renderFg():renderOverview());
 }
 document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if(tb){const k=tb.getAttribute('data-tab');if(k)location.hash=k;else{history.replaceState(null,'',location.pathname+location.search);render()}return}
   const sv=e.target.closest('[data-xv]');if(sv){XV=sv.getAttribute('data-xv');render();return}
   const sw=e.target.closest('[data-xw]');if(sw){XW=+sw.getAttribute('data-xw');render();return}
   const g=e.target.closest('[data-go]');if(g){const k=g.getAttribute('data-go');location.hash=k==='overview'?'':k;if(k==='overview')render();window.scrollTo(0,0);return}
   const fb=e.target.closest('[data-filter]');if(fb){FILTER=fb.getAttribute('data-filter');render();return}
+  const fr=e.target.closest('[data-fgr]');if(fr){FGR=+fr.getAttribute('data-fgr');render();return}
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
 window.addEventListener('hashchange',render);
-(async function(){await Promise.all([load(),loadSma()]);render()})();
+document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
+(async function(){await Promise.all([load(),loadSma(),loadFg()]);render()})();
 })();
 </script>
 <script src="cloud.js"></script>
