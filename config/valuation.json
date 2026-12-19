@@ -456,146 +456,225 @@
    "btc_all90": 6.1
   },
   "coin": {
-   "_about": "Per-coin Fear & Greed vs BTC (owner, 19 Dec 2026). Score = w.valuation x (100 - pair valuation score)/2 + w.stretch x Stretch (coin above its 50D average vs BTC, ranked vs the pair's own last 2 years). Same zone cut-offs as the board reading. Backtest: weak before 2024, works on the greed side in 2024-26; the board-wide reading is the stronger signal.",
-   "w": {
-    "valuation": 0.6,
-    "stretch": 0.4
+   "_about": "Per-coin Fear & Greed vs BTC (owner, 19 Dec 2026: average value from an SMA, how far price drifts from it, then expensive/greed or cheap/fear). Fair value = 200-day average of BTC/coin; gap in sigmas of the pair's own last 2 years (zwin days, min zmin; zmin_short..zmin = short history). Score = 50 - 50 x sigma / 3. Zones: -2 sigma Extreme greed, -1 Greed, +1 Fear, +2 Extreme fear. Turn signal = gap past turn.z sigma within turn.days days and the BTC/coin 1D structure flipping back. SMA 200 chosen in the 19 Dec 2026 test of 50/100/200/365 days.",
+   "sma": 200,
+   "zwin": 730,
+   "zmin": 180,
+   "zmin_short": 60,
+   "turn": {
+    "z": 1.5,
+    "days": 15
    },
    "backtest": {
-    "target": "that coin vs BTC over the next 30 and 90 days (pooled over all coins and days)",
-    "corr_train": -0.013,
-    "corr_test": -0.082,
-    "coins_contrarian": "25 of 33",
-    "zones_train": [
+    "sma": 200,
+    "target": "that coin vs BTC over the next 30 and 90 days",
+    "rule": "turn = BTC/coin 1D structure flips toward the average within 15 days of the gap reaching 1.5 sigma",
+    "cols": [
+     "signal",
+     "n",
+     "fwd30",
+     "fwd90",
+     "win90"
+    ],
+    "before2024": [
      [
-      "Extreme fear",
-      3800,
-      -1.8,
-      -5.7,
+      "Expensive + turn (sell signal)",
+      31,
+      -0.2,
+      -13.7,
       42
      ],
      [
-      "Fear",
-      3166,
-      -4,
-      -6.7,
-      41
+      "Cheap + turn (buy signal)",
+      38,
+      1.7,
+      2.6,
+      50
      ],
      [
-      "Neutral",
-      10739,
-      -4,
-      -8.8,
-      38
+      "Extreme fear (gap only)",
+      329,
+      -1,
+      4.8,
+      57
      ],
      [
-      "Greed",
-      4412,
+      "Fear (gap only)",
+      3389,
+      -2,
       -3.7,
-      -6.9,
-      41
-     ],
-     [
-      "Extreme greed",
-      4563,
-      -3.7,
-      -5.1,
       44
      ],
      [
+      "Neutral (gap only)",
+      17158,
+      -3.7,
+      -8.4,
+      39
+     ],
+     [
+      "Greed (gap only)",
+      1962,
+      -4.3,
+      -3.1,
+      46
+     ],
+     [
+      "Extreme greed (gap only)",
+      635,
+      -8.6,
+      -2.7,
+      47
+     ],
+     [
       "All days",
-      26680,
+      23473,
       -3.5,
-      -7.3,
-      41
+      -7.2,
+      40
      ]
     ],
-    "zones_test": [
+    "since2024": [
      [
-      "Extreme fear",
-      5072,
-      -1.6,
-      -6.4,
-      38
-     ],
-     [
-      "Fear",
-      3817,
-      -4.5,
-      -10.4,
-      35
-     ],
-     [
-      "Neutral",
-      12603,
-      -4.1,
-      -8.6,
-      37
-     ],
-     [
-      "Greed",
-      5075,
-      -5.8,
-      -11.1,
-      34
-     ],
-     [
-      "Extreme greed",
-      5073,
-      -7.5,
-      -14.5,
+      "Expensive + turn (sell signal)",
+      25,
+      2.4,
+      -13.9,
       32
      ],
      [
+      "Cheap + turn (buy signal)",
+      65,
+      -5,
+      -4.2,
+      38
+     ],
+     [
+      "Extreme fear (gap only)",
+      516,
+      -4.8,
+      -12.3,
+      28
+     ],
+     [
+      "Fear (gap only)",
+      5253,
+      -2.7,
+      -5.1,
+      41
+     ],
+     [
+      "Neutral (gap only)",
+      18802,
+      -4.2,
+      -9,
+      36
+     ],
+     [
+      "Greed (gap only)",
+      1902,
+      -7.6,
+      -16.4,
+      30
+     ],
+     [
+      "Extreme greed (gap only)",
+      489,
+      -9.1,
+      -21.4,
+      24
+     ],
+     [
       "All days",
-      31640,
-      -4.4,
-      -9.3,
+      26962,
+      -4.2,
+      -8.9,
       36
      ]
     ],
-    "zones_all": [
+    "pullback": "50D: gap closed in 91-99% of cases within 90D, but price itself reached that day's average only 22-32% (the average catches up); 200D: price reached it 6-11%"
+   },
+   "extras": {
+    "_about": "Tested 19 Dec 2026 on the same signals (next 90D coin vs BTC; before 2024 / 2024-26; all days -7.2 / -8.9). Shown as tags, not in the score.",
+    "cols": [
+     "test",
+     "n_before",
+     "fwd90_before",
+     "n_since",
+     "fwd90_since"
+    ],
+    "sell": [
      [
-      "Extreme fear",
-      8872,
-      -1.7,
-      -6.2,
-      40
+      "Gap 1.5 sigma + 1D turn (the rule)",
+      31,
+      -13.7,
+      25,
+      -13.9
      ],
      [
-      "Fear",
-      6983,
-      -4.3,
-      -8.9,
-      38
+      "+ daily RSI7 was under 30",
+      21,
+      -15.5,
+      15,
+      -13.9
      ],
      [
-      "Neutral",
-      23342,
-      -4.1,
-      -8.7,
-      38
+      "+ weekly RSI7 under 30",
+      22,
+      -7.7,
+      12,
+      -22.8
      ],
      [
-      "Greed",
-      9487,
-      -4.7,
-      -9,
-      37
+      "RSI7 under 30 + 1D turn, no gap",
+      130,
+      -6.6,
+      165,
+      -10.7
      ],
      [
-      "Extreme greed",
-      9636,
-      -5.9,
-      -10.3,
-      38
+      "Gap 3 weekly ATRs + 1D turn",
+      87,
+      -11.8,
+      81,
+      -12.6
+     ]
+    ],
+    "buy": [
+     [
+      "Gap 1.5 sigma + 1D turn (the rule)",
+      38,
+      2.6,
+      65,
+      -4.2
      ],
      [
-      "All days",
-      58320,
-      -4,
+      "+ daily RSI7 was over 70",
+      34,
+      3.2,
+      56,
+      -5.1
+     ],
+     [
+      "+ weekly RSI7 over 70",
+      26,
+      0.0,
+      44,
+      -1.8
+     ],
+     [
+      "RSI7 over 70 + 1D turn, no gap",
+      202,
       -8.5,
-      38
+      255,
+      -8.1
+     ],
+     [
+      "Gap 3 weekly ATRs + 1D turn",
+      150,
+      -5.8,
+      223,
+      -6.0
      ]
     ]
    }
