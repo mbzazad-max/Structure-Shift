@@ -1,4 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.cfgigrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+</style></head><body>
 <title>BTC Valuation</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -337,7 +338,7 @@ function renderX(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>
   ${sec('Could cross next','crossing now, within '+soonMax+' '+(wk?'weeks':'days')+' at the last 5 '+(wk?'weeks’':'days’')+' pace, or gap under 1%','<th>Pair</th><th>Would be</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>When</th>',soonRows,'Nothing close to crossing.')}
   ${sec('All pairs',P.fast+' SMA vs '+P.slow+' SMA on '+lbl+' closes','<th>Pair</th><th>State</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>Cross in</th>',allRows,'No pairs.')}`}
 /* ---------- Alt Fear & Greed tab (fg.json from build/altfg.js) ---------- */
-let FG=null,FGR=1095,FGS='greed',CFS='ETH';
+let FG=null,FGR=1095,FGS='greed';
 async function loadFg(){try{const r=await fetch('fg.json',{cache:'no-store'});FG=await r.json()}catch(e){}}
 const ZC={'Extreme fear':'zEF','Fear':'zF','Neutral':'zN','Greed':'zG','Extreme greed':'zEG'};
 const mz=v=>v==null?null:v<=24?'Extreme fear':v<=44?'Fear':v<=55?'Neutral':v<=75?'Greed':'Extreme greed';
@@ -414,11 +415,12 @@ function coinBt(){const B=FG.coin_backtest;if(!B)return '';const X=FG.coin_extra
 /* CFGI widget (cfgi.io, free to embed with its attribution line; display only: nothing is stored or used in our scores) */
 const cfgiTheme=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'};
 const cfgiFrame=(sym,title)=>`<iframe src="https://cfgi.io/widget/embed/?symbol=${encodeURIComponent(sym)}&theme=${cfgiTheme()}&timeframe=1d" width="360" height="306" style="border:0;max-width:100%;border-radius:10px" loading="lazy" title="${esc(title)}"></iframe><div class="small muted"><a href="https://cfgi.io/" target="_blank" rel="noopener">Fear and Greed Index by CFGI</a></div>`;
-function cfgiPanel(){const L=ORDER.length?ORDER:['ETH'];
-  return `<h2>Third opinion: CFGI Fear &amp; Greed (USD)</h2><div class="small muted">CFGI's own score for the whole crypto market and for one coin, in dollars, built from volatility, volume, momentum, technicals, social, dominance, search trends, whales, order books and price. Shown as their free widget; it is not stored and not part of our scores or backtests, so use it as a cross-check: our reading is against BTC plus the coin's own dollar chart.</div>
-  <section class="zones"><div class="xsec"><h3>Whole crypto market</h3>${cfgiFrame('MARKET','CFGI crypto market Fear and Greed')}</div>
-  <div class="xsec"><h3>Coin <select id="cfgisel" aria-label="Coin for the CFGI widget">${L.map(s=>`<option${s===CFS?' selected':''}>${esc(s)}</option>`).join('')}</select></h3>${cfgiFrame(CFS,'CFGI '+CFS+' Fear and Greed')}</div></section>`}
-function renderFg(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed snapshot yet.</div>';const N=FG.now,C=FG.cut,M=FG.market||{},cmc=M.cmc,am=M.altme,BT=FG.backtest;
+function renderFg(){return cfgiPanel()}
+function cfgiPanel(){const L=['MARKET','BTC',...ORDER.filter(x=>x!=='BTC')];
+  return `<h2>Crypto Fear &amp; Greed (CFGI), all assets</h2><div class="small muted">CFGI's score for the whole crypto market, BTC and every coin on this board, in USD. It is built from volatility, volume, momentum, technicals, social, dominance, search trends, whales, order books and price. Shown as CFGI's free widgets, with their attribution kept; widgets load as you scroll. A coin CFGI does not cover shows their own notice in its box.</div>
+  <div class="cfgigrid">${L.map(s=>`<div class="xsec"><h3>${s==='MARKET'?'Whole crypto market':!COINS[s]?esc(s):`<a href="#${esc(s)}" data-go="${esc(s)}">${esc(s)}</a>`}</h3>${cfgiFrame(s,'CFGI '+(s==='MARKET'?'crypto market':s)+' Fear and Greed')}</div>`).join('')}</div>`}
+/* Our own Alt F&G view (score, chart, per-coin table, backtests). Off the tab since 19 Dec 2026 at the user's request; fg.json is still built hourly, so this can come back with one line. */
+function renderFgFull(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed snapshot yet.</div>';const N=FG.now,C=FG.cut,M=FG.market||{},cmc=M.cmc,am=M.altme,BT=FG.backtest;
   const cz=cmc?mz(cmc.v):null,az=am?mz(am.v):null;
   const ZT={'Extreme fear':'Alts are cheap and beaten down vs BTC.','Fear':'Alts are weak vs BTC.','Neutral':'No extreme between alts and BTC.','Greed':'Alts are running ahead of BTC.','Extreme greed':'Alts are stretched vs BTC: the zone to take alt profits back into BTC.'};
   const P=(FG.pairs||[]).filter(p=>p.chg7!=null).sort((a,b)=>b.chg7-a.chg7);
@@ -463,7 +465,6 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
 window.addEventListener('hashchange',render);
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='cfgisel'){CFS=e.target.value;render()}});
 document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 (async function(){await Promise.all([load(),loadSma(),loadFg()]);render()})();
