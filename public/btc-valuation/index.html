@@ -518,7 +518,7 @@ const cfgiFrame=(sym,title)=>`<iframe src="https://cfgi.io/widget/embed/?symbol=
 /* ---------- Market gauges: Fear & Greed per gauge on 1D and 1W, and the market regime (gauges.json from build/gauges.js, added 19 Dec 2026) ---------- */
 let GG=null,GGA='USDT.D+USDC.D',GGT='1W',GGR=1095,ggLoading=false;const GGD={};
 async function loadGg(){if(GG||ggLoading)return;ggLoading=true;try{const r=await fetch('gauges.json',{cache:'no-store'});GG=await r.json()}catch(e){GG={err:1}}render()}
-async function loadGgd(id){if(GGD[id])return;GGD[id]='loading';try{const r=await fetch('gauges/'+id.replace(/[^A-Za-z0-9.]/g,'_')+'.json',{cache:'no-store'});GGD[id]=await r.json()}catch(e){GGD[id]={err:1}}if(location.hash==='#altfg')render()}
+async function loadGgd(id){if(GGD[id])return;GGD[id]='loading';try{const r=await fetch('gauges/'+id.replace(/[^A-Za-z0-9.]/g,'_')+'.json',{cache:'no-store'});GGD[id]=await r.json()}catch(e){GGD[id]={err:1}}if(location.hash==='#gauges')render()}
 /* big values as 3 significant digits + T/B/M (owner, 19 Dec 2026); dominance as % */
 function ggVal(v,kind){if(v==null||!isFinite(v))return '–';if(kind==='dom')return v.toFixed(2)+'%';const a=Math.abs(v);
   for(const [d,u] of [[1e12,'T'],[1e9,'B'],[1e6,'M']])if(a>=d)return '$'+(v/d).toPrecision(3)+u;return '$'+v.toPrecision(3)}
@@ -594,7 +594,7 @@ function ggRegBt(){const R=GG.regime[GGT];if(!R)return '';const B=R.bt,h=B.h[B.h
 function gaugesSection(){if(!GG){loadGg();return '<div class="empty">Loading the market gauges…</div>'}if(GG.err||!GG.gauges)return '<div class="empty">No market gauges snapshot yet.</div>';
   if(!GG.gauges[GGA])GGA=Object.keys(GG.gauges)[0];
   return `<h2>Market gauges: Fear &amp; Greed and regime</h2>
-  <div class="note">The same CFGI method as the coins below, run on the TradingView market gauges (${GG.list.map(g=>esc(g.id)).join(', ')}) on 1D and 1W. Each signal is ranked against the gauge's own history. Stablecoin dominance (USDT.D, USDC.D and USDT.D+USDC.D) is <b>inverted</b>: when money hides in stables the score falls toward Extreme fear. BTC.D is shown as it is: high means BTC is leading. <b>Regime</b> combines them: <b>Risk</b> is the average score of ${GG.risk.map(esc).join(', ')}; <b>Alts vs BTC</b> is the average score of TOTAL2ES/BTC and TOTAL3ES/BTC (BTC's share without stablecoins, so a jump in stablecoin dominance doesn't read as alts leading). ${GG.on} and above is Risk-on or Alts lead, ${GG.off} and below is Risk-off or BTC leads. Updates after each closed day and week.${GG.missing&&GG.missing.length?' Missing data: '+GG.missing.map(esc).join(', ')+'.':''}</div>
+  <div class="note">The same CFGI method as the coins on the Alt Fear &amp; Greed tab, run on the TradingView market gauges (${GG.list.map(g=>esc(g.id)).join(', ')}) on 1D and 1W. Each signal is ranked against the gauge's own history. Stablecoin dominance (USDT.D, USDC.D and USDT.D+USDC.D) is <b>inverted</b>: when money hides in stables the score falls toward Extreme fear. BTC.D is shown as it is: high means BTC is leading. <b>Regime</b> combines them: <b>Risk</b> is the average score of ${GG.risk.map(esc).join(', ')}; <b>Alts vs BTC</b> is the average score of TOTAL2ES/BTC and TOTAL3ES/BTC (BTC's share without stablecoins, so a jump in stablecoin dominance doesn't read as alts leading). ${GG.on} and above is Risk-on or Alts lead, ${GG.off} and below is Risk-off or BTC leads. Updates after each closed day and week.${GG.missing&&GG.missing.length?' Missing data: '+GG.missing.map(esc).join(', ')+'.':''}</div>
   <section class="cfgrid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${ggRegCard('1W')}${ggRegCard('1D')}</section>
   ${ggTable()}
   ${ggChart()}
@@ -602,7 +602,7 @@ function gaugesSection(){if(!GG){loadGg();return '<div class="empty">Loading the
   <h3 style="margin-top:6px">Regime history</h3>${ggRegHist()}
   ${ggRegBt()}
   <div style="height:16px"></div>`}
-function renderFg(){return gaugesSection()+cfgiOurs()+'<div style="height:8px"></div>'+cfgiPanel()}
+function renderFg(){return cfgiOurs()+'<div style="height:8px"></div>'+cfgiPanel()}
 function cfgiPanel(){const L=['MARKET','BTC',...ORDER.filter(x=>x!=='BTC')];
   return `<h2>Crypto Fear &amp; Greed (CFGI), all assets</h2><div class="small muted">CFGI's score for the whole crypto market, BTC and every coin on this board, in USD. It is built from volatility, volume, momentum, technicals, social, dominance, search trends, whales, order books and price. Shown as CFGI's free widgets, with their attribution kept; widgets load as you scroll. A coin CFGI does not cover shows their own notice in its box.</div>
   <div style="margin:12px 0"><input id="cfgiq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search coins" autocomplete="off" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="cfgin" class="small muted"></span></div>
@@ -640,10 +640,10 @@ function renderFgFull(){if(!FG)return '<div class="empty">No Alt Fear &amp; Gree
 function render(){
   $('meta').textContent=ORDER.length?`${ORDER.length} BTC/coin pairs · BTC ${META.btc?MS.fmt(META.btc)+' USDT':''} · updated ${when(META.built,true)} Sydney · from Binance BTCUSDT ÷ coin USDT`:'No snapshot yet.';
   const h=decodeURIComponent((location.hash||'').slice(1));
-  const tab=h==='sma'?'sma':h==='crosses'?'x':h==='altfg'?'fg':'s';
-  const bar=`<div class="tabs" role="tablist">${[['s','Structure',''],['sma','SMA','sma'],['x','Golden / Death cross','crosses'],['fg','Alt Fear & Greed','altfg']].map(([k,l,hh])=>`<button type="button" role="tab" data-tab="${hh}" aria-selected="${tab===k&&!(h&&COINS[h])}">${l}</button>`).join('')}</div>`;
-  const sb=!(h&&COINS[h])&&tab!=='fg'?`<div style="margin:12px 0"><input id="pairq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search pairs" autocomplete="off" value="${esc(PQ)}" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="pairn" class="small muted"></span></div>`:'';
-  $('main').innerHTML=bar+sb+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():tab==='fg'?renderFg():renderOverview());
+  const tab=h==='sma'?'sma':h==='crosses'?'x':h==='altfg'?'fg':h==='gauges'?'gg':'s';
+  const bar=`<div class="tabs" role="tablist">${[['s','Structure',''],['sma','SMA','sma'],['x','Golden / Death cross','crosses'],['fg','Alt Fear & Greed','altfg'],['gg','Market gauges','gauges']].map(([k,l,hh])=>`<button type="button" role="tab" data-tab="${hh}" aria-selected="${tab===k&&!(h&&COINS[h])}">${l}</button>`).join('')}</div>`;
+  const sb=!(h&&COINS[h])&&tab!=='fg'&&tab!=='gg'?`<div style="margin:12px 0"><input id="pairq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search pairs" autocomplete="off" value="${esc(PQ)}" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="pairn" class="small muted"></span></div>`:'';
+  $('main').innerHTML=bar+sb+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():tab==='fg'?renderFg():tab==='gg'?gaugesSection():renderOverview());
   pairFilter();
 }
 /* Pair search on Structure, SMA and Golden / Death cross: hides rows/cards whose coin does not start with the query; kept across tabs and re-renders */
