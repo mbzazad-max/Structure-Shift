@@ -191,6 +191,10 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 .chart .lg i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .tip{font:500 12.5px var(--mono);color:var(--ink);min-height:1.5em}
 .stab td.zc{font-weight:600}
+.cbar{position:relative;height:6px;border-radius:9px;min-width:70px;background:linear-gradient(90deg,var(--bull) 0%,var(--bull-bg) 25%,var(--soft) 50%,var(--bear-bg) 75%,var(--bear) 100%)}
+.cbar i{position:absolute;top:-3px;width:3px;height:12px;margin-left:-1.5px;border-radius:2px;background:var(--ink)}
+.spk{display:block;width:110px;height:26px}
+@media (max-width:700px){.stab .hm{display:none}}
 </style>
 
 <div class="wrap">
@@ -332,7 +336,7 @@ function renderX(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>
   ${sec('Could cross next','crossing now, within '+soonMax+' '+(wk?'weeks':'days')+' at the last 5 '+(wk?'weeks’':'days’')+' pace, or gap under 1%','<th>Pair</th><th>Would be</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>When</th>',soonRows,'Nothing close to crossing.')}
   ${sec('All pairs',P.fast+' SMA vs '+P.slow+' SMA on '+lbl+' closes','<th>Pair</th><th>State</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>Cross in</th>',allRows,'No pairs.')}`}
 /* ---------- Alt Fear & Greed tab (fg.json from build/altfg.js) ---------- */
-let FG=null,FGR=1095;
+let FG=null,FGR=1095,FGS='greed';
 async function loadFg(){try{const r=await fetch('fg.json',{cache:'no-store'});FG=await r.json()}catch(e){}}
 const ZC={'Extreme fear':'zEF','Fear':'zF','Neutral':'zN','Greed':'zG','Extreme greed':'zEG'};
 const mz=v=>v==null?null:v<=24?'Extreme fear':v<=44?'Fear':v<=55?'Neutral':v<=75?'Greed':'Extreme greed';
@@ -369,13 +373,32 @@ function quadRead(alt,mkt){if(!FG.backtest)return '';const a=alt<=FG.cut.fear?'f
    'neutral|fear':'Alts cheap vs BTC with a neutral market: in the past BTC rose and alts roughly kept pace.'}[m+'|'+a]||'Neither side is extreme: little edge.';
   return `<div class="note"><b>Together:</b> ${txt}${q?` <span class="muted">(${q[2]} past days in this mix: next 90 days median alts vs BTC ${sg(q[3])}, BTC in USD ${sg(q[4])}; all days ${sg(FG.backtest.zones_all[5][3])} and ${sg(FG.backtest.btc_all90)}.)</span>`:''}</div>`}
 function btTable(rows,title){return `<div class="xsec"><h3>${title}</h3><div class="xwrap"><table class="stab"><thead><tr><th>Alt zone</th><th class="r">Days</th><th class="r">Next 30D alts vs BTC</th><th class="r">Next 90D</th><th class="r">90D alts beat BTC</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="zc ${zcls(r[0])}">${r[0]}</td><td class="r num">${r[1]}</td><td class="r num ${r[2]>0?'up':'dn'}">${sg(r[2])}</td><td class="r num ${r[3]>0?'up':'dn'}">${sg(r[3])}</td><td class="r num">${r[4]==null?'–':r[4]+'%'}</td></tr>`).join('')}</tbody></table></div></div>`}
+function spark(a){if(!a||a.length<2)return '';const W=110,H=26,X=i=>i/(a.length-1)*W,Y=v=>H-2-v/100*(H-4);
+  return `<svg class="spk" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${Y(50)}" y2="${Y(50)}" stroke="var(--line)"/><path d="${a.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" stroke="var(--acc)" stroke-width="1.5"/></svg>`}
+function coinTable(){const C=(FG.coins||[]).slice(),cw=FG.coin_w||{valuation:.6,stretch:.4};if(!C.length)return '';
+  if(FGS==='greed')C.sort((a,b)=>b.score-a.score);else if(FGS==='fear')C.sort((a,b)=>a.score-b.score);
+  const missing=ORDER.filter(s=>!C.find(c=>c.sym===s));
+  const cnt=z=>C.filter(c=>c.zone===z).length;
+  const rows=C.map(c=>{const d=c.wk==null?null:c.score-c.wk;return `<tr class="go" data-go="${esc(c.sym)}"><td><b>${esc(c.sym)}</b>${c.short?' <span class="qt mu" title="Under 180 days of history: stretch is ranked on what exists">short</span>':''}</td>
+   <td class="r num"><b>${c.score.toFixed(0)}</b></td><td class="zc ${zcls(c.zone)}">${c.zone}</td><td class="hm"><div class="cbar"><i style="left:${c.score}%"></i></div></td>
+   <td class="r num hm" title="BTC Valuation: ${esc(c.verdict)}">${c.val.toFixed(0)}</td><td class="r num hm" title="${esc(c.sym)} is ${c.d50>=0?'above':'below'} its 50-day average vs BTC by ${Math.abs(c.d50)}%">${c.stretch.toFixed(0)} <span class="small muted">${sg(c.d50)}</span></td>
+   <td class="r num ${d==null?'':d>0?'dn':'up'}">${d==null?'–':(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(0)}</td><td class="hm">${spark(c.spark)}</td></tr>`}).join('');
+  return `<h2>Fear &amp; Greed for each coin</h2>
+  <div class="small muted">Each coin against BTC, 0–100: ${Math.round(cw.valuation*100)}% its BTC Valuation score (Expensive = 100) + ${Math.round(cw.stretch*100)}% Stretch (how far the coin is above its 50-day average vs BTC, ranked against its own last 2 years). Same zones as the board reading. Click a coin for its structure sheet.</div>
+  <div class="mrow small"><span class="zEG">${cnt('Extreme greed')} extreme greed</span><span class="zG">${cnt('Greed')} greed</span><span class="zN">${cnt('Neutral')} neutral</span><span class="zF">${cnt('Fear')} fear</span><span class="zEF">${cnt('Extreme fear')} extreme fear</span></div>
+  <div class="chips"><span class="lbl">Sort</span>${[['greed','Greediest first'],['fear','Most fearful first'],['board','Board order']].map(([k,l])=>`<button class="chip" type="button" data-fgs="${k}" aria-pressed="${FGS===k}">${l}</button>`).join('')}</div>
+  <div class="xwrap"><table class="stab"><thead><tr><th>Coin</th><th class="r">F&amp;G</th><th>Zone</th><th class="hm"></th><th class="r hm">Valuation</th><th class="r hm">Stretch · vs 50D</th><th class="r">vs 7 days ago</th><th class="hm">Last 90 days</th></tr></thead><tbody>${rows}</tbody></table></div>
+  ${missing.length?`<div class="small muted">Not enough history yet (needs about 100 days against BTC): ${missing.map(esc).join(', ')}.</div>`:''}`}
+function coinBt(){const B=FG.coin_backtest;if(!B)return '';
+  return `<h3 style="margin-top:6px">Each coin</h3><div class="small muted">Result = ${esc(B.target)}. Much weaker than the board-wide reading: before 2024 the zones showed almost no edge (rank correlation ${B.corr_train}); in 2024–26 the greed side worked (${B.coins_contrarian} coins pointed the right way overall).</div>
+  <section class="zones">${btTable(B.zones_train,'Each coin, before 2024')}${btTable(B.zones_test,'Each coin, 2024–2026')}</section>`}
 function renderFg(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed snapshot yet.</div>';const N=FG.now,C=FG.cut,M=FG.market||{},cmc=M.cmc,am=M.altme,BT=FG.backtest;
   const cz=cmc?mz(cmc.v):null,az=am?mz(am.v):null;
   const ZT={'Extreme fear':'Alts are cheap and beaten down vs BTC.','Fear':'Alts are weak vs BTC.','Neutral':'No extreme between alts and BTC.','Greed':'Alts are running ahead of BTC.','Extreme greed':'Alts are stretched vs BTC: the zone to take alt profits back into BTC.'};
   const P=(FG.pairs||[]).filter(p=>p.chg7!=null).sort((a,b)=>b.chg7-a.chg7);
   const ch=L=>L.map(p=>`<button class="fchip" type="button" data-go="${esc(p.sym)}">${esc(p.sym)} <span class="d ${p.chg7>0?'dn':'up'}">${sg(p.chg7)}</span></button>`).join('');
   const part=(k,lb,v,w,txt)=>`<div class="mcell"><h3>${lb} <span class="muted" style="text-transform:none;letter-spacing:0">· weight ${Math.round(w*100)}%</span></h3><b class="num" style="font-size:24px">${v==null?'–':v.toFixed(0)}</b>${fgBar(v||0)}<div class="small muted">${txt}</div></div>`;
-  return `<div class="note"><b>Alt Fear &amp; Greed vs BTC.</b> One 0–100 reading for the 35 coins on this board, measured <b>against BTC</b>, not in dollars. Low = alts cheap and weak vs BTC (fear in alts); high = alts expensive and running ahead of BTC (greed in alts). Next to it, the usual Fear &amp; Greed shows the mood of the whole market in USD.</div>
+  return `<div class="note"><b>Alt Fear &amp; Greed vs BTC.</b> One 0–100 reading for the 35 coins on this board (and one for each coin, below), measured <b>against BTC</b>, not in dollars. Low = alts cheap and weak vs BTC (fear in alts); high = alts expensive and running ahead of BTC (greed in alts). Next to it, the usual Fear &amp; Greed shows the mood of the whole market in USD.</div>
   <section class="fgtop">
    <div class="card"><h3>Alt F&amp;G vs BTC</h3><div><span class="fgnum">${N.score.toFixed(0)}</span> <span class="fgz ${zcls(N.zone)}">${N.zone}</span></div>${fgBar(N.score,[C.ef,C.fear,C.greed,C.eg])}<div class="small">${ZT[N.zone]}</div><div class="small muted">${N.n} pairs · ${when(N.t,true)} Sydney</div></div>
    <div class="card"><h3>CoinMarketCap Fear &amp; Greed</h3>${cmc?`<div><span class="fgnum">${cmc.v}</span> <span class="fgz ${zcls(cz)}">${esc(cmc.label||cz)}</span></div>${fgBar(cmc.v)}<div class="small">Whole crypto market mood, in USD.</div><div class="small muted">CoinMarketCap via Market-Data · ${dU(cmc.t)} · kept since 13 Nov 2026</div>`:'<div class="muted">No CoinMarketCap reading in Market-Data yet.</div>'}</div>
@@ -388,10 +411,12 @@ function renderFg(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed sn
    ${part('sp','Speed (info only)',N.speed,FG.weights.speed,`Median 7-day coin vs BTC move (${sg(N.med7)}), ranked against the last 2 years. Kept on view, but the backtest found no edge in it, so it does not count in the score.`)}
   </section>
   ${fgChart()}
+  ${coinTable()}
   <section class="zones"><div class="xsec"><h3>Beat BTC most in 7 days <small>(greed leaders)</small></h3><div class="fchips">${ch(P.slice(0,10))}</div></div><div class="xsec"><h3>Lost to BTC most in 7 days <small>(fear leaders)</small></h3><div class="fchips">${ch(P.slice(-10).reverse())}</div></div></section>
   ${BT?`<h2>Backtest</h2><div class="small muted">${esc(BT.from)} to ${esc(BT.to)}, one reading a day from closed candles only. Result = ${esc(BT.target)}. Weights were fitted on days before 2024 and then checked on 2024–26 without changes. Alts lost to BTC on most days in this period, so compare each zone with the “All days” row.</div>
   <section class="zones">${btTable(BT.zones_train,'Before 2024 (fitting period)')}${btTable(BT.zones_test,'2024–2026 (unseen test)')}</section>
   ${btTable(BT.zones_all,'All days')}
+  ${coinBt()}
   <div class="xsec"><h3>Alt F&amp;G together with market F&amp;G <small>market fear &lt; 45, greed &gt; 55 (alternative.me) · alt fear ≤ ${C.fear}, greed ≥ ${C.greed}</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Market</th><th>Alts vs BTC</th><th class="r">Days</th><th class="r">Next 90D alts vs BTC</th><th class="r">Next 90D BTC in USD</th></tr></thead><tbody>${BT.quad.map(q=>`<tr><td>${q[0]}</td><td>${q[1]}</td><td class="r num">${q[2]}</td><td class="r num ${q[3]>0?'up':'dn'}">${sg(q[3])}</td><td class="r num ${q[4]>0?'up':'dn'}">${sg(q[4])}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="small muted"><b>What the test says.</b> The greed side is the reliable one: in Extreme greed alts went on to lose to BTC in both periods (2024–26: ${sg(BT.zones_test[4][3])} over 90 days, beat BTC ${BT.zones_test[4][4]}% of the time). The fear side helped before 2024 but not in 2024–26, when cheap alts kept getting cheaper over 90 days (only a 30-day bounce). The alt reading and the market reading only loosely agree (rank correlation ${BT.corr_market}), so they carry different information. Coins are today's 35 survivors, and daily readings overlap, so treat the numbers as a guide. As on the Structure tab: a cheap reading alone is not a buy, wait for the BTC/coin structure to turn (Brooks), and follow the rule every time (Douglas).</div>`:''}`}
 function render(){
@@ -406,6 +431,7 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if
   const sw=e.target.closest('[data-xw]');if(sw){XW=+sw.getAttribute('data-xw');render();return}
   const g=e.target.closest('[data-go]');if(g){const k=g.getAttribute('data-go');location.hash=k==='overview'?'':k;if(k==='overview')render();window.scrollTo(0,0);return}
   const fb=e.target.closest('[data-filter]');if(fb){FILTER=fb.getAttribute('data-filter');render();return}
+  const fs2=e.target.closest('[data-fgs]');if(fs2){FGS=fs2.getAttribute('data-fgs');render();return}
   const fr=e.target.closest('[data-fgr]');if(fr){FGR=+fr.getAttribute('data-fgr');render();return}
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});

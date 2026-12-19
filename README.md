@@ -23,6 +23,7 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   shown but weighted 0 (no edge in the backtest). Daily history since Sep 2019 from a per-bar copy of the engine's structure walk
   (tests/altfg.js checks it against ms.js), shown next to CoinMarketCap and alternative.me Fear & Greed from Market-Data `data/history/`.
   Weights, cut-offs and the backtest summary live in config/valuation.json `altfg`; output `public/btc-valuation/fg.json`.
+  Per coin (19 Dec 2026): 60% that pair's valuation + 40% Stretch (coin above its 50D vs BTC, ranked vs its own last 2 years), `altfg.coin`.
 - Built in the same workflow run as the board, right after it; skips when its inputs are unchanged. Fake-out tags are not applied (studied on USDT pairs).
 
 ## How it runs
