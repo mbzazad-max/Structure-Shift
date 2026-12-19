@@ -18,6 +18,11 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
 - **SMA and Golden / Death cross tabs** (19 Dec 2026): `reference/sma-status/build.js` is a byte-identical copy of the SMA Status build
   (mbzazad-max/sma-status 62c24c1, in SHA256SUMS). build/valuation.js writes BTC/coin close-only CSVs (1D + 1H, exact ratios) to a scratch
   folder, runs that build on them and saves `public/btc-valuation/sma.json`. When SMA Status's build changes, copy it again and update SHA256SUMS.
+- **Alt Fear & Greed tab** (19 Dec 2026, `#altfg`): `build/altfg.js` scores how greedy the 35 alts are **against BTC** (0-100):
+  50% Valuation (average board score, all Expensive = 100) + 50% Breadth (% of BTC/coin pairs below their 50D SMA); Speed (7D move) is
+  shown but weighted 0 (no edge in the backtest). Daily history since Sep 2019 from a per-bar copy of the engine's structure walk
+  (tests/altfg.js checks it against ms.js), shown next to CoinMarketCap and alternative.me Fear & Greed from Market-Data `data/history/`.
+  Weights, cut-offs and the backtest summary live in config/valuation.json `altfg`; output `public/btc-valuation/fg.json`.
 - Built in the same workflow run as the board, right after it; skips when its inputs are unchanged. Fake-out tags are not applied (studied on USDT pairs).
 
 ## How it runs
