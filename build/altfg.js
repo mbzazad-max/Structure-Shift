@@ -174,9 +174,9 @@ function usdSide(md, coinSid, K) {
     w200: avgW, w200_gap: avgW ? +((c[L - 1] / avgW - 1) * 100).toFixed(1) : null, ath, ath_t: athT, from_ath: +((c[L - 1] / ath - 1) * 100).toFixed(1) };
 }
 // BTC side zone vs USD side zone: both past 1 sigma the same way = agree (the strong case in the backtest)
-function agree(zBtcCoin, zUsd) { const b = -zBtcCoin;   // + = coin above fair vs BTC
-  if (b >= 1 && zUsd >= 1) return 'Both expensive'; if (b <= -1 && zUsd <= -1) return 'Both cheap';
-  if ((b >= 1 && zUsd <= -1) || (b <= -1 && zUsd >= 1)) return 'Mixed'; return null; }
+function agree(zBtcCoin, zUsd, k) { const b = -zBtcCoin;   // + = coin above fair vs BTC
+  if (b >= k && zUsd >= k) return 'Both expensive'; if (b <= -k && zUsd <= -k) return 'Both cheap';
+  if ((b >= k && zUsd <= -k) || (b <= -k && zUsd >= k)) return 'Mixed'; return null; }
 const coinZone = z => z <= -2 ? 'Extreme greed' : z <= -1 ? 'Greed' : z < 1 ? 'Neutral' : z < 2 ? 'Fear' : 'Extreme fear';
 const zone = (s, cut) => s <= cut.ef ? 'Extreme fear' : s <= cut.fear ? 'Fear' : s < cut.greed ? 'Neutral' : s < cut.eg ? 'Greed' : 'Extreme greed';
 
@@ -222,8 +222,8 @@ if (require.main === module) {
     if (fresh && d1.structure === 'Bearish' && Math.max(...W) >= K.turn.z) turn = { side: 'buy', t: ev.t, text: 'Was stretched cheap, 1D turned back: coin starting to gain vs BTC' };
     const R = L.slice(-K.turn.days - 1).map(q => q.rsi7).filter(v => v != null), wAtr = z.atr ? z.atr * Math.sqrt(7) : null;
     const rsiTag = turn && turn.side === 'sell' ? Math.min(...R) < 30 : turn && turn.side === 'buy' ? Math.max(...R) > 70 : null;
-    const pc = CFG.pairs.find(q => q.sym === sym), U = pc ? usdSide(MD, pc.coin, K) : null, ag = U ? agree(z.z, U.z) : null;
-    if (turn) turn.usd = U ? (turn.side === 'sell' ? U.z >= 1 : U.z <= -1) : null;   // signal backed by the USD chart = strong
+    const pc = CFG.pairs.find(q => q.sym === sym), U = pc ? usdSide(MD, pc.coin, K) : null, ag = U ? agree(z.z, U.z, K.conf.zone) : null;
+    if (turn) turn.usd = U ? (turn.side === 'sell' ? U.z >= K.conf.strong : U.z <= -K.conf.strong) : null;   // USD stretched the same way too = strong confluence
     coins.push({ sym, score: +z.score.toFixed(1), zone: coinZone(z.z), usd: U, agree: ag, rsi7: z.rsi7 == null ? null : +z.rsi7.toFixed(1), rsi_confirms: rsiTag,
       atr_gap: wAtr ? +((z.fair - z.r) / wAtr).toFixed(2) : null,   // + = coin above fair, in weekly ATRs of BTC/coin
       z: +z.z.toFixed(2), gap: +(-z.gap).toFixed(1), fair: z.fair, now: c.price,
@@ -233,7 +233,7 @@ if (require.main === module) {
   const cmcLast = cmc[cmc.length - 1] || null, fLast = [...fng.entries()].pop();
   const doc = { about: 'Alt Fear & Greed vs BTC, 0-100 (low = alts cheap vs BTC, high = alts expensive vs BTC). See build/altfg.js.',
     weights: A.w, cut: A.cut, backtest: A.backtest, now, market: { cmc: cmcLast, cmc_hist: cmc.map(x => [x.t, x.v]), altme: fLast ? { t: fLast[0], v: fLast[1] } : null },
-    pairs: top, coins, coin_cfg: { sma: A.coin.sma, turn: A.coin.turn }, coin_backtest: A.coin.backtest, coin_extras: A.coin.extras, cols: ['day', 'score', 'valuation', 'breadth', 'speed', 'pairs', 'altme_fng'], hist };
+    pairs: top, coins, coin_cfg: { sma: A.coin.sma, turn: A.coin.turn }, coin_backtest: A.coin.backtest, coin_extras: A.coin.extras, conf_cfg: A.coin.conf, conf_backtest: A.coin.conf_backtest, cols: ['day', 'score', 'valuation', 'breadth', 'speed', 'pairs', 'altme_fng'], hist };
   const prev = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
   const body = JSON.stringify(doc);
   if (prev === body) { console.log('Alt F&G: unchanged.'); process.exit(0); }
