@@ -184,6 +184,7 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--zEF:#22b98c;--zF:#8fe3c9;--zN:#f0c55b;--zG:#ffa98f;--zEG:#ff6a47}}
 :root[data-theme="dark"]{--zEF:#22b98c;--zF:#8fe3c9;--zN:#f0c55b;--zG:#ffa98f;--zEG:#ff6a47}
 .zEF{color:var(--zEF)} .zF{color:var(--zF)} .zN{color:var(--zN)} .zG{color:var(--zG)} .zEG{color:var(--zEG)}
+.ggr-bull{color:var(--bull)} .ggr-bear{color:var(--bear)} .ggr-rng{color:var(--rng)}
 .fgbar{position:relative;height:10px;border-radius:9px;background:linear-gradient(90deg,var(--bull) 0%,var(--bull-bg) 25%,var(--soft) 50%,var(--bear-bg) 75%,var(--bear) 100%)}
 .fgbar i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink)}
 .fgbar b{position:absolute;top:-4px;width:2px;height:18px;margin-left:-1px;background:var(--muted);opacity:.7}
@@ -501,7 +502,94 @@ function cfgiOurs(){if(!CF){loadCfgi();return '<div class="empty">Loading our Fe
 /* CFGI widget (cfgi.io, free to embed with its attribution line; display only: nothing is stored or used in our scores) */
 const cfgiTheme=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'};
 const cfgiFrame=(sym,title)=>`<iframe src="https://cfgi.io/widget/embed/?symbol=${encodeURIComponent(sym)}&theme=${cfgiTheme()}&timeframe=1d" width="360" height="306" style="border:0;max-width:100%;border-radius:10px" loading="lazy" title="${esc(title)}"></iframe><div class="small muted"><a href="https://cfgi.io/" target="_blank" rel="noopener">Fear and Greed Index by CFGI</a></div>`;
-function renderFg(){return cfgiOurs()+'<div style="height:8px"></div>'+cfgiPanel()}
+/* ---------- Market gauges: Fear & Greed per gauge on 1D and 1W, and the market regime (gauges.json from build/gauges.js, added 19 Dec 2026) ---------- */
+let GG=null,GGA='USDT.D+USDC.D',GGT='1W',GGR=1095,ggLoading=false;const GGD={};
+async function loadGg(){if(GG||ggLoading)return;ggLoading=true;try{const r=await fetch('gauges.json',{cache:'no-store'});GG=await r.json()}catch(e){GG={err:1}}render()}
+async function loadGgd(id){if(GGD[id])return;GGD[id]='loading';try{const r=await fetch('gauges/'+id.replace(/[^A-Za-z0-9.]/g,'_')+'.json',{cache:'no-store'});GGD[id]=await r.json()}catch(e){GGD[id]={err:1}}if(location.hash==='#altfg')render()}
+/* big values as 3 significant digits + T/B/M (owner, 19 Dec 2026); dominance as % */
+function ggVal(v,kind){if(v==null||!isFinite(v))return '–';if(kind==='dom')return v.toFixed(2)+'%';const a=Math.abs(v);
+  for(const [d,u] of [[1e12,'T'],[1e9,'B'],[1e6,'M']])if(a>=d)return '$'+(v/d).toPrecision(3)+u;return '$'+v.toPrecision(3)}
+const ggZone=s=>{const Z=GG.zones;return s==null?null:s<=Z.ef?'Extreme fear':s<=Z.fear?'Fear':s<=Z.neutral?'Neutral':s<=Z.greed?'Greed':'Extreme greed'};
+function ggZoneLine(P,X,Y){const w=GGT==='1D'?1.6:2.2,paths={};let prev=null;
+  P.forEach(h=>{if(h[1]==null){prev=null;return}const z=zcls(ggZone(h[1]));if(prev)(paths[z]=paths[z]||[]).push('M'+X(prev[0]).toFixed(1)+' '+Y(prev[1]).toFixed(1)+'L'+X(h[0]).toFixed(1)+' '+Y(h[1]).toFixed(1));prev=h});
+  return Object.entries(paths).map(([z,d])=>`<path d="${d.join('')}" fill="none" stroke="var(--${z})" stroke-width="${w}" stroke-linecap="round"/>`).join('')}
+const ggInfo=id=>(GG.list||[]).find(g=>g.id===id)||{id,label:id,kind:'cap'};
+const ggAxis=(v,L)=>v==null?null:v>=GG.on?L[2]:v<=GG.off?L[0]:L[1];
+/* regime colour: risk-on green, risk-off red, neutral amber (board's bull / bear / range colours) */
+const ggRc=n=>!n?'rng':/^Alt season|^Risk-on/.test(n)?'bull':/^Risk-off/.test(n)?'bear':'rng';
+const ggRcls=n=>'ggr-'+ggRc(n);
+const ggBar=(v,bg)=>fgBar(v,[GG.off,GG.on]).replace('class="fgbar"',`class="fgbar" style="background:${bg}"`);
+function ggRegCard(tf){const R=GG.regime[tf];if(!R)return '';const sm=R.smooth>1?` (EMA ${R.smooth})`:'';
+  const ax=(lb,v,lo,hi,sub,bgc)=>`<div class="cfrow" style="margin-top:6px"><span class="tfname">${lb}</span><span class="num" style="font:700 22px/1 var(--display)">${v==null?'–':v.toFixed(0)}</span><span class="small muted">${sub}</span></div>${v==null?'':ggBar(v,bgc)}<div class="small muted" style="display:flex;justify-content:space-between"><span>${lo}</span><span>${hi}</span></div>`;
+  return `<div class="card"><div class="top"><h2>${tf==='1D'?'Daily':'Weekly'} regime</h2><span class="small muted">${tf==='1D'?'day':'week'} closed ${dU(R.t+(tf==='1D'?86400:604800)-1)}</span></div>
+  <div style="font:700 26px/1.15 var(--display);margin:6px 0" class="${ggRcls(R.name)}">${esc(R.name||'Not enough data')}</div>
+  <div class="small muted">${R.streak} ${tf==='1D'?'day':'week'}${R.streak===1?'':'s'} in this regime${R.prev&&R.prev!==R.name?'':''} · changes about ${R.changes_per_year} times a year</div>
+  ${ax('Risk',R.risk,'Risk-off','Risk-on',`${R.risk_axis||''}${sm} · risk-on side ${R.agree.on} of ${R.agree.n}, risk-off side ${R.agree.off} of ${R.agree.n}`,'linear-gradient(90deg,var(--bear) 0%,var(--bear-bg) 30%,var(--soft) 50%,var(--bull-bg) 70%,var(--bull) 100%)')}
+  ${ax('Alts vs BTC',R.alts,'BTC leads','Alts lead',`${R.lead_axis||''}${sm} · ${R.ratios.map(x=>esc(x.id)+' '+(x.score==null?'–':x.score.toFixed(0))).join(', ')}`,'linear-gradient(90deg,var(--soft),var(--acc-bg))')}</div>`}
+function ggTable(){const L=GG.list.filter(g=>GG.gauges[g.id]);
+  const cell=(x,tf)=>x&&x.score!=null?`<td class="r num"><b>${x.score.toFixed(0)}</b></td><td class="zc ${zcls(x.zone)}">${x.zone}</td>`:`<td class="r muted">–</td><td class="muted small">${tf==='1W'?'needs ~3 years':'–'}</td>`;
+  const rows=L.map(g=>{const A=GG.gauges[g.id],d=A['1D'],w=A['1W'],ch=d.wk==null||d.score==null?null:d.score-d.wk,inR=GG.risk.includes(g.id);
+    return `<tr class="go" data-gga="${esc(g.id)}" style="${GGA===g.id?'background:var(--acc-bg);':''}"><td><b>${esc(g.id)}</b>${g.invert?' <span class="small muted">inverted</span>':''}<span class="usd" style="font-family:var(--sans)">${esc(g.label)}${g.read?' · '+esc(g.read):''}${inR?' · in Risk':''}</span></td><td class="r num">${ggVal(d.close,g.kind)}</td>${cell(d,'1D')}<td class="r num hm ${ch==null?'':ch>0?'dn':'up'}">${ch==null?'–':(ch>0?'+':ch<0?'−':'')+Math.abs(ch).toFixed(0)}</td>${cell(w,'1W')}<td class="hm">${spark((d.spark||[]).filter(x=>x!=null))}</td></tr>`}).join('');
+  return `<div class="xsec"><h3>Every gauge <small>tap a row for its chart and test · stablecoin dominance is inverted, so rising USDT.D reads as Fear</small></h3>
+  <div class="xwrap"><table class="stab"><thead><tr><th>Gauge</th><th class="r">Level</th><th class="r">1D</th><th>Zone</th><th class="r hm">vs 7 days ago</th><th class="r">1W</th><th>Zone</th><th class="hm">1D, last 90 days</th></tr></thead><tbody>${rows}</tbody></table></div></div>`}
+function ggChips(){return `${[['1D','1D'],['1W','1W']].map(([k,lb])=>`<button class="chip" type="button" data-ggt="${k}" aria-pressed="${GGT===k}">${lb}</button>`).join(' ')} <span aria-hidden="true" style="display:inline-block;width:1px;height:14px;background:var(--line);margin:0 6px;vertical-align:middle"></span> ${[[365,'1Y'],[1095,'3Y'],[0,'All']].map(([d,lb])=>`<button class="chip" type="button" data-ggr="${d}" aria-pressed="${GGR===d}">${lb}</button>`).join(' ')}`}
+function ggChart(){const g=ggInfo(GGA),Dd=GGD[GGA];if(!Dd||Dd==='loading'){loadGgd(GGA);return `<div class="chart"><div class="empty">Loading ${esc(GGA)} history…</div></div>`}if(Dd.err)return '';
+  const H=Dd[GGT].hist,n=H.length;if(n<2)return `<div class="chart"><div class="lg"><span>${esc(GGA)} ${GGT}</span><span style="margin-left:auto">${ggChips()}</span></div><div class="empty">${esc(GGA)} has no ${GGT} score yet: 1W needs about 3 years of history.</div></div>`;
+  const from=GGR?H[n-1][0]-GGR*86400:0,P=H.filter(h=>h[0]>=from);if(P.length<2)return '';
+  const W=900,Ht=260,l=34,r=60,t=10,b=24,x0=P[0][0],x1=P[P.length-1][0],X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(100-v)/100*(Ht-t-b);
+  const lg=g.kind==='cap',tr=v=>lg?Math.log(v):v,lp=P.map(h=>tr(h[2])),pmin=Math.min(...lp),pmax=Math.max(...lp),YP=v=>t+(pmax-tr(v))/((pmax-pmin)||1)*(Ht-t-b),inv=v=>lg?Math.exp(v):v;
+  let d='';P.forEach((h,k)=>{d+=(k?'L':'M')+X(h[0]).toFixed(1)+' '+YP(h[2]).toFixed(1)});
+  const Z=GG.zones,band=(a,z,c)=>`<rect x="${l}" y="${Y(z)}" width="${W-l-r}" height="${Y(a)-Y(z)}" fill="var(${c})" opacity=".55"/>`;
+  const yrs=[];for(let y=new Date(x0*1000).getUTCFullYear()+1;;y++){const ts=Date.UTC(y,0,1)/1000;if(ts>x1)break;yrs.push([ts,y])}
+  const pt=[inv(pmin),inv((pmin+pmax)/2),inv(pmax)],zl=ggZoneLine(P,X,Y);
+  return `<div class="chart" id="ggsel"><div class="lg"><span>${esc(GGA)} F&amp;G ${GGT}${g.invert?' (inverted: high = stables shrinking = greed)':''}: ${[['zEF','Extreme fear'],['zF','Fear'],['zN','Neutral'],['zG','Greed'],['zEG','Extreme greed']].map(([c,lb])=>`<i style="background:var(--${c})"></i>${lb}`).join(' ')}</span><span><i style="background:var(--ink);height:4px"></i>${esc(GGA)} level (right${lg?', log':''})</span><span style="margin-left:auto">${ggChips()}</span></div>
+  <svg viewBox="0 0 ${W} ${Ht}" id="ggsvg" data-x0="${x0}" data-x1="${x1}" aria-label="${esc(GGA)} Fear and Greed history, ${GGT}">
+   ${band(0,Z.ef,'--bull-bg')}${band(Z.greed,100,'--bear-bg')}
+   ${[0,25,50,75,100].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v}</text>`).join('')}
+   ${pt.map(v=>`<text x="${W-r+6}" y="${YP(v)+4}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${ggVal(v,g.kind)}</text>`).join('')}
+   ${yrs.map(([ts,lb])=>`<text x="${X(ts)}" y="${Ht-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${lb}</text>`).join('')}
+   <path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.2" opacity=".9"/>${zl}
+   <line id="ggcur" x1="0" x2="0" y1="${t}" y2="${Ht-b}" stroke="var(--ink)" stroke-width="1" opacity="0"/>
+  </svg><div class="tip" id="ggtip">Hover or tap the chart for a ${GGT==='1D'?'day':'week'}'s reading.</div></div>`}
+function ggTip(ev){const sv=$('ggsvg');if(!sv||!GG)return;const R=sv.getBoundingClientRect(),W=900,l=34,r=60,x0=+sv.dataset.x0,x1=+sv.dataset.x1;
+  const vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;const ts=x0+(vx-l)/(W-l-r)*(x1-x0);let best=null;
+  for(const h of GGD[GGA][GGT].hist){if(h[0]<x0)continue;if(!best||Math.abs(h[0]-ts)<Math.abs(best[0]-ts))best=h}if(!best)return;
+  const c=$('ggcur');c.setAttribute('x1',l+(best[0]-x0)/(x1-x0)*(W-l-r));c.setAttribute('x2',c.getAttribute('x1'));c.setAttribute('opacity','.5');
+  const z=ggZone(best[1]);$('ggtip').innerHTML=`${GGT==='1W'?'Week of ':''}${dU(best[0])} · ${esc(GGA)} F&amp;G ${best[1]==null?'–':`<b class="${zcls(z)}">${best[1].toFixed(0)} ${z}</b>`} · level ${ggVal(best[2],ggInfo(GGA).kind)}`}
+function ggGaugeBt(){const Dd=GGD[GGA];if(!Dd||Dd==='loading'||Dd.err||!Dd[GGT].bt)return '';const B=Dd[GGT].bt,u=GGT==='1D'?'D':'W';
+  return `<div class="xsec"><h3>${esc(GGA)} ${GGT}: what the market did next <small>median ${esc(GG.market)} move (crypto excluding stablecoins) after each zone · closed bars, no look-ahead</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Zone</th><th class="r">${GGT==='1D'?'Days':'Weeks'}</th>${B.h.map(h=>`<th class="r">Next ${h}${u}</th><th class="r hm">Up</th>`).join('')}</tr></thead><tbody>${B.rows.map(r=>`<tr${r.label==='All'?' class="wk"':''}><td class="zc ${r.label==='All'?'':zcls(r.label)}">${r.label==='All'?'All':r.label}</td><td class="r num">${r.n}</td>${B.h.map(h=>{const c=r.cols['mkt'+h];return c?`<td class="r num ${c[0]>0?'up':c[0]<0?'dn':''}">${sg(c[0])}</td><td class="r num hm">${c[1]}%</td>`:'<td class="r muted">–</td><td class="hm"></td>'}).join('')}</tr>`).join('')}</tbody></table></div></div>`}
+function ggRegHist(){const Dd=GGD.REGIME;if(!Dd||Dd==='loading'){loadGgd('REGIME');return ''}if(Dd.err||!Dd[GGT])return '';
+  const H=Dd[GGT],n=H.length,from=GGR?H[n-1][0]-GGR*86400:0,P=H.filter(h=>h[0]>=from);if(P.length<2)return '';
+  const W=900,Ht=200,l=34,r=60,t=10,b=24,x0=P[0][0],x1=P[P.length-1][0],X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(100-v)/100*(Ht-t-b);
+  const ln=(k,c,w)=>{let d='',pen=false;P.forEach(h=>{if(h[k]==null){pen=false;return}d+=(pen?'L':'M')+X(h[0]).toFixed(1)+' '+Y(h[k]).toFixed(1);pen=true});return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`};
+  const strip=P.map((h,k)=>{if(h[3]==null||k===P.length-1)return '';const nm=GG.regimes[h[3]];return `<rect x="${X(h[0]).toFixed(1)}" y="${Ht-b-6}" width="${Math.max(0.6,X(P[k+1][0])-X(h[0])).toFixed(1)}" height="6" fill="var(--${ggRc(nm)})"/>`}).join('');
+  const yrs=[];for(let y=new Date(x0*1000).getUTCFullYear()+1;;y++){const ts=Date.UTC(y,0,1)/1000;if(ts>x1)break;yrs.push([ts,y])}
+  return `<div class="chart"><div class="lg"><span><i style="background:var(--ink);height:4px"></i>Risk</span><span><i style="background:var(--acc)"></i>Alts vs BTC</span><span class="small muted">strip: <span class="ggr-bull">risk-on</span> · <span class="ggr-rng">neutral</span> · <span class="ggr-bear">risk-off</span> regimes · bands at ${GG.off} and ${GG.on}</span><span style="margin-left:auto">${ggChips()}</span></div>
+  <svg viewBox="0 0 ${W} ${Ht}" aria-label="Market regime history, ${GGT}"><rect x="${l}" y="${Y(GG.on)}" width="${W-l-r}" height="${Y(GG.off)-Y(GG.on)}" fill="var(--line)" opacity=".35"/>
+   ${[0,25,50,75,100].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v}</text>`).join('')}
+   ${yrs.map(([ts,lb])=>`<text x="${X(ts)}" y="${Ht-6+0}" text-anchor="middle" font-size="11" fill="var(--muted)">${lb}</text>`).join('')}
+   ${ln(2,'var(--acc)',1.6)}${ln(1,'var(--ink)',2)}${strip}</svg></div>`}
+function ggRegBt(){const R=GG.regime[GGT];if(!R)return '';const B=R.bt,h=B.h[B.h.length-1],u=GGT==='1D'?' days':' weeks';
+  const c=(r,k)=>{const x=r.cols[k+h];return x?`<td class="r num ${x[0]>0?'up':x[0]<0?'dn':''}">${sg(x[0])}</td><td class="r num hm">${x[1]}%</td>`:'<td class="r muted">–</td><td class="hm"></td>'};
+  const tb=(title,rows,cls)=>`<div class="xsec"><h3>${title}</h3><div class="xwrap"><table class="stab"><thead><tr><th>Reading</th><th class="r">${GGT==='1D'?'Days':'Weeks'}</th><th class="r">BTC next ${h}${u}</th><th class="r hm">Up</th><th class="r">Alts (TOTAL3ES)</th><th class="r hm">Up</th><th class="r">Alts vs BTC</th><th class="r hm">Up</th></tr></thead><tbody>${rows.map(r=>`<tr${r.label==='All'?' class="wk"':''}${r.label===R.name?' style="background:var(--acc-bg)"':''}><td class="${r.label==='All'?'':cls(r.label)}"><b>${esc(r.label)}</b></td><td class="r num">${r.n}</td>${c(r,'btc')}${c(r,'alt')}${c(r,'ratio')}</tr>`).join('')}</tbody></table></div></div>`;
+  const g=(rows,lb)=>{const r=rows.find(x=>x.label===lb);return r&&r.cols['alt'+h]?r.cols['alt'+h][0]:null},on=g(B.risk_rows,'Risk-on'),off=g(B.risk_rows,'Risk-off'),all=g(B.risk_rows,'All');
+  const rl=lb=>{const r=B.lead_rows.find(x=>x.label===lb);return r&&r.cols['ratio'+h]?r.cols['ratio'+h][0]:null},al=rl('Alts lead'),bl=rl('BTC leads');
+  return `<h3 style="margin-top:6px">Regime test ${GGT} <small style="font-weight:400;text-transform:none;letter-spacing:0">(from ${dU(R.from)}, ${R.bars} ${GGT==='1D'?'days':'weeks'}; median move after each reading; nothing fitted)</small></h3>
+  <section class="zones">${tb('By Risk',B.risk_rows,l=>l==='Risk-on'?'ggr-bull':l==='Risk-off'?'ggr-bear':'ggr-rng')}${tb('By Alts vs BTC',B.lead_rows,()=>'')}</section>
+  ${tb('By regime (Risk × Alts vs BTC)',B.rows,ggRcls)}
+  <div class="small muted"><b>What the test says.</b> Over the next ${h}${u}, alts moved a median ${sg(on)} after Risk-on readings and ${sg(off)} after Risk-off ones (${sg(all)} for all). ${on!=null&&off!=null&&on>off?'So Risk works as a trend filter: risk-off periods have mostly gone nowhere.':'Risk gave no clear edge here.'} Alts vs BTC is a reading of what is happening now, not a forecast: after "Alts lead" the alts-vs-BTC ratio moved ${sg(al)}, after "BTC leads" ${sg(bl)}${al!=null&&bl!=null&&al<bl?', so the lead tends to fade':''}. Some regimes have few ${GGT==='1D'?'days':'weeks'}, so use this for the 1 to 6 month picture next to the coin boards, not as a buy or sell signal on its own.</div>`}
+function gaugesSection(){if(!GG){loadGg();return '<div class="empty">Loading the market gauges…</div>'}if(GG.err||!GG.gauges)return '<div class="empty">No market gauges snapshot yet.</div>';
+  if(!GG.gauges[GGA])GGA=Object.keys(GG.gauges)[0];
+  return `<h2>Market gauges: Fear &amp; Greed and regime</h2>
+  <div class="note">The same CFGI method as the coins below, run on the TradingView market gauges (${GG.list.map(g=>esc(g.id)).join(', ')}) on 1D and 1W. Each signal is ranked against the gauge's own history. Stablecoin dominance (USDT.D, USDC.D and USDT.D+USDC.D) is <b>inverted</b>: when money hides in stables the score falls toward Extreme fear. BTC.D is shown as it is: high means BTC is leading. <b>Regime</b> combines them: <b>Risk</b> is the average score of ${GG.risk.map(esc).join(', ')}; <b>Alts vs BTC</b> is the average score of TOTAL2ES/BTC and TOTAL3ES/BTC (BTC's share without stablecoins, so a jump in stablecoin dominance doesn't read as alts leading). ${GG.on} and above is Risk-on or Alts lead, ${GG.off} and below is Risk-off or BTC leads. Updates after each closed day and week.${GG.missing&&GG.missing.length?' Missing data: '+GG.missing.map(esc).join(', ')+'.':''}</div>
+  <section class="cfgrid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${ggRegCard('1W')}${ggRegCard('1D')}</section>
+  ${ggTable()}
+  ${ggChart()}
+  ${ggGaugeBt()}
+  <h3 style="margin-top:6px">Regime history</h3>${ggRegHist()}
+  ${ggRegBt()}
+  <div style="height:16px"></div>`}
+function renderFg(){return gaugesSection()+cfgiOurs()+'<div style="height:8px"></div>'+cfgiPanel()}
 function cfgiPanel(){const L=['MARKET','BTC',...ORDER.filter(x=>x!=='BTC')];
   return `<h2>Crypto Fear &amp; Greed (CFGI), all assets</h2><div class="small muted">CFGI's score for the whole crypto market, BTC and every coin on this board, in USD. It is built from volatility, volume, momentum, technicals, social, dominance, search trends, whales, order books and price. Shown as CFGI's free widgets, with their attribution kept; widgets load as you scroll. A coin CFGI does not cover shows their own notice in its box.</div>
   <div style="margin:12px 0"><input id="cfgiq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search coins" autocomplete="off" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="cfgin" class="small muted"></span></div>
@@ -562,6 +650,9 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if
   const cs=e.target.closest('[data-cfs]');if(cs){CFS=cs.getAttribute('data-cfs');render();return}
   const ct=e.target.closest('[data-cft]');if(ct){CFT=ct.getAttribute('data-cft');render();return}
   const cr=e.target.closest('[data-cfr]');if(cr){CFR=+cr.getAttribute('data-cfr');render();return}
+  const gga=e.target.closest('[data-gga]');if(gga){GGA=gga.getAttribute('data-gga');render();const t=$('ggsel');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
+  const ggt=e.target.closest('[data-ggt]');if(ggt){GGT=ggt.getAttribute('data-ggt');render();return}
+  const ggr=e.target.closest('[data-ggr]');if(ggr){GGR=+ggr.getAttribute('data-ggr');render();return}
   const fr=e.target.closest('[data-fgr]');if(fr){FGR=+fr.getAttribute('data-fgr');render();return}
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
@@ -577,6 +668,8 @@ document.addEventListener('input',e=>{if(!e.target||e.target.id!=='cfgiq')return
   $('cfgin').textContent=q?(n?n+' match'+(n>1?'es':''):'Not on the board; showing CFGI for '+q+' if they cover it'):''});
 document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#cfsvg'))cfTip(e)});
+document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#ggsvg'))ggTip(e)});
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#ggsvg'))ggTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#cfsvg'))cfTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 (async function(){await Promise.all([load(),loadSma(),loadFg()]);render()})();
