@@ -262,7 +262,7 @@ function renderOverview(){
   const list=ORDER.filter(s=>passes(COINS[s]));
   if(SORT==='cheap')list.sort((a,b)=>COINS[b].val.score-COINS[a].val.score);else if(SORT==='pricey')list.sort((a,b)=>COINS[a].val.score-COINS[b].val.score);
   const rows=list.map(s=>{const c=COINS[s];
-    return `<div class="row v8" data-go="${s}" role="link" tabindex="0" aria-label="Open BTC/${s}"><div class="coin"><b>BTC/${s}</b><span class="num small">${f(c.price)}</span><span class="gap">1 ${s} = ${inBtc(c.price)} BTC · ${usd(coinAt(c.price))}</span></div>${vCell(c)}${TFS.map(t=>tfCell(c,t)).join('')}</div>`}).join('')||'<div class="empty">No pairs match this filter.</div>';
+    return `<div class="row v8" data-q="${s}" data-go="${s}" role="link" tabindex="0" aria-label="Open BTC/${s}"><div class="coin"><b>BTC/${s}</b><span class="num small">${f(c.price)}</span><span class="gap">1 ${s} = ${inBtc(c.price)} BTC · ${usd(coinAt(c.price))}</span></div>${vCell(c)}${TFS.map(t=>tfCell(c,t)).join('')}</div>`}).join('')||'<div class="empty">No pairs match this filter.</div>';
   return `<section class="vsum">${sum}</section><div class="chips" role="group" aria-label="Filter and sort pairs">${chips}</div>
   <h2>BTC/coin pairs</h2>
   <section class="board"><div class="row head v8"><div>Pair</div><div>Valuation</div>${TFS.map(t=>`<div>${t}</div>`).join('')}</div>${rows}</section>
@@ -309,7 +309,7 @@ function smaRow(a,r){const wk=r.tf==='W',unit=wk?'Weekly':'Daily';
   if(r.flip_now)x+=`<span class="now">Price is ${r.side>0?'above':'below'} now · ${wk?'week':'day'} not closed yet</span>`;
   return `<tr${wk&&r.key==='20W'?' class="wk"':''}><td><b>${r.key}</b></td><td class="r num" title="At this SMA: ${esc(a.id)} ${usd(coinAt(r.sma))} if BTC stays at ${usd(BTCPX())}">${f(r.sma)}<span class="usd">${esc(a.id)} ${usd(coinAt(r.sma))}</span></td><td class="r num ${r.side>0?'up':'dn'}">${r.pct>=0?'+':'−'}${Math.abs(r.pct).toFixed(1)}%</td><td>${x}</td></tr>`}
 function smaCard(a){const tone=a.have&&a.above===a.have?'Uptrend':a.above===0?'Downtrend':'Range';
-  return `<div class="scard"><div class="hd"><div><b>${esc(a.name)}</b><div class="small muted">${esc(a.sub)}</div>${a.stale_error?`<div class="small dn">Not updated this build: ${esc(a.stale_error)}</div>`:''}</div><div style="text-align:right"><span class="num big">${f(a.price)}</span><div class="small muted">${esc(a.id)} ${usd(coinAt(a.price))}</div><span class="pill ${tone}">Above ${a.above} of ${a.have}</span></div></div>
+  return `<div class="scard" data-q="${esc(a.id)}"><div class="hd"><div><b>${esc(a.name)}</b><div class="small muted">${esc(a.sub)}</div>${a.stale_error?`<div class="small dn">Not updated this build: ${esc(a.stale_error)}</div>`:''}</div><div style="text-align:right"><span class="num big">${f(a.price)}</span><div class="small muted">${esc(a.id)} ${usd(coinAt(a.price))}</div><span class="pill ${tone}">Above ${a.above} of ${a.have}</span></div></div>
   <table class="stab"><thead><tr><th>SMA</th><th class="r">Value</th><th class="r">Price vs</th><th>Last close across</th></tr></thead><tbody>${a.rows.map(r=>smaRow(a,r)).join('')}</tbody></table>
   <button class="btn" type="button" data-go="${esc(a.id)}" style="justify-self:start">Structure for BTC/${esc(a.id)} →</button></div>`}
 function renderSma(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>';const A=smaAssets();
@@ -322,7 +322,7 @@ function renderX(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>
   const g=a=>(a.gx&&a.gx[XV])||{};const p2=v=>v==null||!isFinite(v)?'–':(v>=0?'+':'−')+Math.abs(v).toFixed(2)+'%';
   const gx=(dir,long)=>`<span class="${dir>0?'up':'dn'}">${dir>0?'▲ Golden':'▼ Death'}${long?' cross':''}</span>`;
   const un=n=>{n=Math.max(1,Math.round(n));return '~'+n+' '+(wk?'week':'day')+(n===1?'':'s')};
-  const name=a=>`<td><b>${esc(a.name)}</b></td>`;const tr=(a,cells)=>`<tr class="go" data-go="${esc(a.id)}">${name(a)}${cells}</tr>`;
+  const name=a=>`<td><b>${esc(a.name)}</b></td>`;const tr=(a,cells)=>`<tr class="go" data-q="${esc(a.id)}" data-go="${esc(a.id)}">${name(a)}${cells}</tr>`;
   const rec=[];A.forEach(a=>(g(a).recent||[]).forEach(c=>{if(c.t>=cut)rec.push({a,c})}));rec.sort((x,y)=>y.c.t-x.c.t);
   const recRows=rec.map(o=>tr(o.a,`<td>${gx(o.c.dir,true)}${o.c.dir!==g(o.a).side?' <span class="rg">crossed back since</span>':''} <span class="small muted">${sideTxt(o.c.dir)}</span></td><td class="num">${dU(o.c.t)}</td><td class="r num ${g(o.a).gap>=0?'up':'dn'}">${p2(g(o.a).gap)}</td>`)).join('');
   const soon=A.filter(a=>{const G=g(a);return G.side!=null&&(G.flip_now||(G.eta!=null&&G.eta<=soonMax)||Math.abs(G.gap)<1)}).sort((x,y)=>{const X=g(x),Y=g(y);return (Y.flip_now?1:0)-(X.flip_now?1:0)||((X.eta==null?999:X.eta)-(Y.eta==null?999:Y.eta))||Math.abs(X.gap)-Math.abs(Y.gap)});
@@ -455,8 +455,17 @@ function render(){
   const h=decodeURIComponent((location.hash||'').slice(1));
   const tab=h==='sma'?'sma':h==='crosses'?'x':h==='altfg'?'fg':'s';
   const bar=`<div class="tabs" role="tablist">${[['s','Structure',''],['sma','SMA','sma'],['x','Golden / Death cross','crosses'],['fg','Alt Fear & Greed','altfg']].map(([k,l,hh])=>`<button type="button" role="tab" data-tab="${hh}" aria-selected="${tab===k&&!(h&&COINS[h])}">${l}</button>`).join('')}</div>`;
-  $('main').innerHTML=bar+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():tab==='fg'?renderFg():renderOverview());
+  const sb=!(h&&COINS[h])&&tab!=='fg'?`<div style="margin:12px 0"><input id="pairq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search pairs" autocomplete="off" value="${esc(PQ)}" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="pairn" class="small muted"></span></div>`:'';
+  $('main').innerHTML=bar+sb+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():tab==='fg'?renderFg():renderOverview());
+  pairFilter();
 }
+/* Pair search on Structure, SMA and Golden / Death cross: hides rows/cards whose coin does not start with the query; kept across tabs and re-renders */
+let PQ='';
+function pairFilter(){const q=PQ.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  document.querySelectorAll('#main [data-q]').forEach(d=>{const ok=!q||d.getAttribute('data-q').toUpperCase().startsWith(q);d.style.display=ok?'':'none'});
+  const u=new Set([...document.querySelectorAll('#main [data-q]')].filter(d=>d.style.display!=='none').map(d=>d.getAttribute('data-q'))).size;
+  const c=$('pairn');if(c)c.textContent=q?(u?u+(u>1?' coins match':' coin matches'):'No coin on this tab starts with '+q):''}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='pairq'){PQ=e.target.value;pairFilter()}});
 document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if(tb){const k=tb.getAttribute('data-tab');if(k)location.hash=k;else{history.replaceState(null,'',location.pathname+location.search);render()}return}
   const sv=e.target.closest('[data-xv]');if(sv){XV=sv.getAttribute('data-xv');render();return}
   const sw=e.target.closest('[data-xw]');if(sw){XW=+sw.getAttribute('data-xw');render();return}
