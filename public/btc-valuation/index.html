@@ -294,6 +294,7 @@ function renderCoin(s){const c=COINS[s];if(!c)return renderOverview();ZS=s;const
   <section class="zones"><div class="wrap" style="gap:8px"><h2>Resistance (BTC/${esc(s)})</h2><div class="small muted">Above: where the coin could stop getting cheaper.</div>${Z.R.length?Z.R.map(zoneHtml).join(''):'<div class="muted">No strong or moderate resistance above.</div>'}</div>
    <div class="wrap" style="gap:8px"><h2>Support (BTC/${esc(s)})</h2><div class="small muted">Below: where the coin could stop getting pricier.</div>${Z.S.length?Z.S.map(zoneHtml).join(''):'<div class="muted">No strong or moderate support below.</div>'}</div></section>
   <section class="wrap" style="gap:8px"><h2>BTC/${esc(s)} status changes</h2>${logHtml(LOG.filter(e=>e.sym===s))}</section>
+  <section class="wrap" style="gap:8px"><h2>${esc(s)} CFGI Fear &amp; Greed (USD, third opinion)</h2>${cfgiFrame(s,'CFGI '+s+' Fear and Greed')}</section>
   <a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(c.symbol||'')}" target="_blank" rel="noopener">Open BTC/${esc(s)} on TradingView</a>`}
 /* ---------- SMA tab: the SMA Status board's own build on BTC/coin daily closes (sma.json) ---------- */
 let SMA=null,XV='D',XW=14;
@@ -336,7 +337,7 @@ function renderX(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>
   ${sec('Could cross next','crossing now, within '+soonMax+' '+(wk?'weeks':'days')+' at the last 5 '+(wk?'weeks’':'days’')+' pace, or gap under 1%','<th>Pair</th><th>Would be</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>When</th>',soonRows,'Nothing close to crossing.')}
   ${sec('All pairs',P.fast+' SMA vs '+P.slow+' SMA on '+lbl+' closes','<th>Pair</th><th>State</th><th class="r">'+vs+'</th><th class="r">5-'+(wk?'wk':'day')+' change</th><th>Cross in</th>',allRows,'No pairs.')}`}
 /* ---------- Alt Fear & Greed tab (fg.json from build/altfg.js) ---------- */
-let FG=null,FGR=1095,FGS='greed';
+let FG=null,FGR=1095,FGS='greed',CFS='ETH';
 async function loadFg(){try{const r=await fetch('fg.json',{cache:'no-store'});FG=await r.json()}catch(e){}}
 const ZC={'Extreme fear':'zEF','Fear':'zF','Neutral':'zN','Greed':'zG','Extreme greed':'zEG'};
 const mz=v=>v==null?null:v<=24?'Extreme fear':v<=44?'Fear':v<=55?'Neutral':v<=75?'Greed':'Extreme greed';
@@ -410,6 +411,13 @@ function coinBt(){const B=FG.coin_backtest;if(!B)return '';const X=FG.coin_extra
   <section class="zones">${tb(B.before2024,'Before 2024')}${tb(B.since2024,'2024–2026')}</section>
   ${usdBt()}
   ${X?`<div class="xsec"><h3>RSI(7) 30/70 and ATR tested as confluence <small>next 90D coin vs BTC; all days ${'−7.2%'} before 2024, ${'−8.9%'} since</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Sell side (coin expensive)</th><th class="r">Times</th><th class="r">Before 2024</th><th class="r">Times</th><th class="r">2024–26</th></tr></thead><tbody>${X.sell.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${sg(r[2])}</td><td class="r num">${r[3]}</td><td class="r num">${sg(r[4])}</td></tr>`).join('')}</tbody><thead><tr><th>Buy side (coin cheap)</th><th class="r">Times</th><th class="r">Before 2024</th><th class="r">Times</th><th class="r">2024–26</th></tr></thead><tbody>${X.buy.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${sg(r[2])}</td><td class="r num">${r[3]}</td><td class="r num">${sg(r[4])}</td></tr>`).join('')}</tbody></table></div><div class="small muted">Sell side: lower is better. Buy side: higher is better. RSI(7) alone had no edge; added to the rule it changed little and halved the signals. The ATR gap kept the sell side in both periods with more signals but less edge each.</div></div>`:''}`}
+/* CFGI widget (cfgi.io, free to embed with its attribution line; display only: nothing is stored or used in our scores) */
+const cfgiTheme=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'};
+const cfgiFrame=(sym,title)=>`<iframe src="https://cfgi.io/widget/embed/?symbol=${encodeURIComponent(sym)}&theme=${cfgiTheme()}&timeframe=1d" width="360" height="306" style="border:0;max-width:100%;border-radius:10px" loading="lazy" title="${esc(title)}"></iframe><div class="small muted"><a href="https://cfgi.io/" target="_blank" rel="noopener">Fear and Greed Index by CFGI</a></div>`;
+function cfgiPanel(){const L=ORDER.length?ORDER:['ETH'];
+  return `<h2>Third opinion: CFGI Fear &amp; Greed (USD)</h2><div class="small muted">CFGI's own score for the whole crypto market and for one coin, in dollars, built from volatility, volume, momentum, technicals, social, dominance, search trends, whales, order books and price. Shown as their free widget; it is not stored and not part of our scores or backtests, so use it as a cross-check: our reading is against BTC plus the coin's own dollar chart.</div>
+  <section class="zones"><div class="xsec"><h3>Whole crypto market</h3>${cfgiFrame('MARKET','CFGI crypto market Fear and Greed')}</div>
+  <div class="xsec"><h3>Coin <select id="cfgisel" aria-label="Coin for the CFGI widget">${L.map(s=>`<option${s===CFS?' selected':''}>${esc(s)}</option>`).join('')}</select></h3>${cfgiFrame(CFS,'CFGI '+CFS+' Fear and Greed')}</div></section>`}
 function renderFg(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed snapshot yet.</div>';const N=FG.now,C=FG.cut,M=FG.market||{},cmc=M.cmc,am=M.altme,BT=FG.backtest;
   const cz=cmc?mz(cmc.v):null,az=am?mz(am.v):null;
   const ZT={'Extreme fear':'Alts are cheap and beaten down vs BTC.','Fear':'Alts are weak vs BTC.','Neutral':'No extreme between alts and BTC.','Greed':'Alts are running ahead of BTC.','Extreme greed':'Alts are stretched vs BTC: the zone to take alt profits back into BTC.'};
@@ -430,6 +438,7 @@ function renderFg(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed sn
   </section>
   ${fgChart()}
   ${coinTable()}
+  ${cfgiPanel()}
   <section class="zones"><div class="xsec"><h3>Beat BTC most in 7 days <small>(greed leaders)</small></h3><div class="fchips">${ch(P.slice(0,10))}</div></div><div class="xsec"><h3>Lost to BTC most in 7 days <small>(fear leaders)</small></h3><div class="fchips">${ch(P.slice(-10).reverse())}</div></div></section>
   ${BT?`<h2>Backtest</h2><div class="small muted">${esc(BT.from)} to ${esc(BT.to)}, one reading a day from closed candles only. Result = ${esc(BT.target)}. Weights were fitted on days before 2024 and then checked on 2024–26 without changes. Alts lost to BTC on most days in this period, so compare each zone with the “All days” row.</div>
   <section class="zones">${btTable(BT.zones_train,'Before 2024 (fitting period)')}${btTable(BT.zones_test,'2024–2026 (unseen test)')}</section>
@@ -454,6 +463,7 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
 window.addEventListener('hashchange',render);
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='cfgisel'){CFS=e.target.value;render()}});
 document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 (async function(){await Promise.all([load(),loadSma(),loadFg()]);render()})();
