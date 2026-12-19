@@ -1,7 +1,7 @@
 /* Alt Fear & Greed checks (workflow, after build/altfg.js; locally: node tests/altfg.js <market-data checkout>).
    1. The per-bar structure walk in build/altfg.js ends in the same direction as public/ms.js structure(), on the full series
       and on 10 random truncations per pair (no look-ahead), for 4H and 1D.
-   2. fg.json: score 0-100 with the right zone, weights sum to 1, history oldest first with every part in 0-100. */
+   2. fg.json: board and per-coin scores 0-100 with the right zone, weights sum to 1, history oldest first with every part in 0-100. */
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), MD = process.argv[2] && path.resolve(process.argv[2]);
@@ -19,5 +19,8 @@ if (!(G.now.score >= 0 && G.now.score <= 100) || G.now.zone !== A.zone(G.now.sco
 let prev = 0; for (const h of G.hist) { if (h[0] <= prev) bad('history not oldest first at ' + h[0]); prev = h[0];
   for (const k of [1, 2, 3, 4]) if (!(h[k] >= 0 && h[k] <= 100)) { bad('history part out of 0-100 at ' + h[0]); break; } }
 if (G.hist.length < 365) bad('history shorter than a year');
+for (const c of G.coins || []) { const want = F.coin.w.valuation * c.val + F.coin.w.stretch * c.stretch;
+  if (!(c.score >= 0 && c.score <= 100) || Math.abs(c.score - want) > 0.11 || c.zone !== A.zone(want, F.cut)) bad(c.sym + ': per-coin score/zone wrong'); }
+if (!G.coins || G.coins.length < CFG.pairs.length - 3) bad('per-coin scores missing for more than 3 pairs');
 console.log(fail ? fail + ' check(s) failed' : `Alt F&G OK: ${n} structure walks match the engine, ${G.hist.length} days, now ${G.now.score} ${G.now.zone}.`);
 process.exit(fail ? 1 : 0);

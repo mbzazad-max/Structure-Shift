@@ -104,6 +104,7 @@ function history(md, opts) {
         if (i < 29) continue; const d = D[tf].d[i]; if (D[tf].t[i] + PER[tf] < T - 2 * PER[tf] - DAY) continue; s += d * WT[tf]; w += WT[tf]; }
       if (!w) return;
       row.p[sym] = { score: Math.round(s / w * 100), below50: win.length === 50 ? C[j] < sum / 50 : null,
+        d50: win.length === 50 ? (C[j] / (sum / 50) - 1) * 100 : null,     // BTC/coin % above (+) or below (-) its 50D SMA
         chg7: j >= 7 ? (C[j - 7] / C[j] - 1) * 100 : null, r: C[j] };   // chg7 = coin/BTC % change over 7 days (+ = coin beat BTC)
     });
   }
@@ -127,6 +128,19 @@ function score(rows, cfg) {
   }
   return out;
 }
+// Per coin (owner, 19 Dec 2026: "i also wanted f & g of each coins"): coin score = cw.valuation x (100 - that pair's valuation score)/2
+// + cw.stretch x Stretch, where Stretch = how far the coin is above its 50-day average against BTC (BTC/coin below its 50D SMA),
+// ranked 0-100 against that pair's own trailing 2 years (no look-ahead; under 180 days of history = short, min 50). Returns, per pair, the daily series.
+function coinSeries(rows, cfg) {
+  const A = cfg || CFG.altfg, cw = A.coin.w, past = {}, out = {};
+  for (const row of rows) for (const sym in row.p) {
+    const x = row.p[sym], P = past[sym] = past[sym] || []; if (x.d50 == null) continue;
+    const H = P.slice(-730), v = -x.d50; P.push(v); if (H.length < 50) continue;
+    const st = H.filter(a => a < v).length / H.length * 100, val = (100 - x.score) / 2;
+    (out[sym] = out[sym] || []).push({ T: row.T, val, stretch: st, d50: x.d50, chg7: x.chg7, short: H.length < 180, score: cw.valuation * val + cw.stretch * st });
+  }
+  return out;
+}
 const zone = (s, cut) => s <= cut.ef ? 'Extreme fear' : s <= cut.fear ? 'Fear' : s < cut.greed ? 'Neutral' : s < cut.eg ? 'Greed' : 'Extreme greed';
 
 function readFng(md) {
@@ -143,7 +157,7 @@ function readCmc(md) {
   return [...byDay.values()].sort((a, b) => a.t - b.t);
 }
 
-module.exports = { history, score, zone, dirs, ratio, readCsv, readFng, readCmc };
+module.exports = { history, score, coinSeries, zone, dirs, ratio, readCsv, readFng, readCmc };
 
 if (require.main === module) {
   const MD = path.resolve(process.argv[2] || 'md'), A = CFG.altfg;
@@ -159,10 +173,19 @@ if (require.main === module) {
   now.zone = zone(now.score, A.cut);
   const hist = S.map(x => [x.T - DAY, x.score, x.val, x.breadth, x.speed, x.n, fng.has(x.T - DAY) ? fng.get(x.T - DAY) : null]);
   const lastPair = H.rows[H.rows.length - 1].p, top = Object.keys(lastPair).map(k => ({ sym: k, chg7: lastPair[k].chg7, below50: lastPair[k].below50 }));
+  // per coin: newest stretch from the last closed day, valuation from the live board (all 7 timeframes), score a week ago from history
+  const CS = coinSeries(H.rows, A), cw = A.coin.w, coins = [];
+  for (const sym of (board.meta && board.meta.order) || Object.keys(CS)) {
+    const L = CS[sym], c = board.coins && board.coins[sym]; if (!L || !L.length || !c || !c.val) continue;
+    const z = L[L.length - 1], wk = L.length > 7 ? L[L.length - 8] : null, val = (100 - c.val.score) / 2, sc = cw.valuation * val + cw.stretch * z.stretch;
+    coins.push({ sym, score: +sc.toFixed(1), zone: zone(sc, A.cut), val: +val.toFixed(1), stretch: +z.stretch.toFixed(1), d50: +(-z.d50).toFixed(1),
+      chg7: z.chg7 == null ? null : +z.chg7.toFixed(1), wk: wk ? +wk.score.toFixed(1) : null, verdict: c.val.verdict, short: z.short,
+      spark: L.slice(-90).map(q => Math.round(q.score)) });
+  }
   const cmcLast = cmc[cmc.length - 1] || null, fLast = [...fng.entries()].pop();
   const doc = { about: 'Alt Fear & Greed vs BTC, 0-100 (low = alts cheap vs BTC, high = alts expensive vs BTC). See build/altfg.js.',
     weights: A.w, cut: A.cut, backtest: A.backtest, now, market: { cmc: cmcLast, cmc_hist: cmc.map(x => [x.t, x.v]), altme: fLast ? { t: fLast[0], v: fLast[1] } : null },
-    pairs: top, cols: ['day', 'score', 'valuation', 'breadth', 'speed', 'pairs', 'altme_fng'], hist };
+    pairs: top, coins, coin_w: cw, coin_backtest: A.coin.backtest, cols: ['day', 'score', 'valuation', 'breadth', 'speed', 'pairs', 'altme_fng'], hist };
   const prev = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
   const body = JSON.stringify(doc);
   if (prev === body) { console.log('Alt F&G: unchanged.'); process.exit(0); }
