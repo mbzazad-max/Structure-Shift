@@ -196,6 +196,13 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 .cbar i{position:absolute;top:-3px;width:3px;height:12px;margin-left:-1.5px;border-radius:2px;background:var(--ink)}
 .spk{display:block;width:110px;height:26px}
 @media (max-width:700px){.stab .hm{display:none}}
+/* Our CFGI-style F&G (19 Dec 2026) */
+.cfgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1000px){.cfgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.cfgrid{grid-template-columns:minmax(0,1fr)}}
+.cfcard{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+.cfcard[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.cfrow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 </style>
 
 <div class="wrap">
@@ -412,10 +419,65 @@ function coinBt(){const B=FG.coin_backtest;if(!B)return '';const X=FG.coin_extra
   <section class="zones">${tb(B.before2024,'Before 2024')}${tb(B.since2024,'2024–2026')}</section>
   ${usdBt()}
   ${X?`<div class="xsec"><h3>RSI(7) 30/70 and ATR tested as confluence <small>next 90D coin vs BTC; all days ${'−7.2%'} before 2024, ${'−8.9%'} since</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Sell side (coin expensive)</th><th class="r">Times</th><th class="r">Before 2024</th><th class="r">Times</th><th class="r">2024–26</th></tr></thead><tbody>${X.sell.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${sg(r[2])}</td><td class="r num">${r[3]}</td><td class="r num">${sg(r[4])}</td></tr>`).join('')}</tbody><thead><tr><th>Buy side (coin cheap)</th><th class="r">Times</th><th class="r">Before 2024</th><th class="r">Times</th><th class="r">2024–26</th></tr></thead><tbody>${X.buy.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td><td class="r num">${sg(r[2])}</td><td class="r num">${r[3]}</td><td class="r num">${sg(r[4])}</td></tr>`).join('')}</tbody></table></div><div class="small muted">Sell side: lower is better. Buy side: higher is better. RSI(7) alone had no edge; added to the rule it changed little and halved the signals. The ATR gap kept the sell side in both periods with more signals but less edge each.</div></div>`:''}`}
+/* ---------- Our CFGI-style Fear & Greed, BTC ETH SOL BNB on 1D and 1W (cfgi.json from build/cfgi.js, added 19 Dec 2026) ---------- */
+let CF=null,CFA='BTC',CFT='1D',CFR=1095,cfLoading=false;
+async function loadCfgi(){if(CF||cfLoading)return;cfLoading=true;try{const r=await fetch('cfgi.json',{cache:'no-store'});CF=await r.json()}catch(e){CF={err:1}}render()}
+const cfZone=s=>{const Z=CF.zones;return s==null?null:s<=Z.ef?'Extreme fear':s<=Z.fear?'Fear':s<=Z.neutral?'Neutral':s<=Z.greed?'Greed':'Extreme greed'};
+const cfTf=tf=>tf==='1D'?'day':'week';
+function cfChg(x,tf){if(x.wk==null||x.score==null)return '';const d=x.score-x.wk;return `<span class="small ${d>0?'dn':d<0?'up':'muted'}">${d>0?'+':d<0?'−':''}${Math.abs(d).toFixed(0)} vs ${tf==='1D'?'7 days':'4 weeks'} ago</span>`}
+function cfCard(sym){const A=CF.assets[sym];if(!A)return '';const Z=CF.zones;
+  const row=tf=>{const x=A[tf];if(!x||x.score==null)return `<div class="muted small">${tf}: not enough history</div>`;
+    return `<div class="cfrow"><span class="tfname" style="font-size:16px">${tf}</span><span class="num" style="font:700 30px/1 var(--display)">${x.score.toFixed(0)}</span><span class="fgz ${zcls(x.zone)}">${x.zone}</span>${cfChg(x,tf)}</div>${fgBar(x.score,[Z.ef,Z.fear,Z.neutral,Z.greed])}<div class="small muted">${tf==='1D'?'Day closed':'Week closed'} ${dU(x.t+(tf==='1D'?86400:604800)-1)} · ${x.streak} ${cfTf(tf)}${x.streak===1?'':'s'} in this zone</div>`};
+  return `<button type="button" class="card cfcard" data-cfa="${esc(sym)}" aria-pressed="${CFA===sym}"><div class="top"><h2>${esc(sym)}</h2><span class="small muted num">$${MS.fmt(A['1D'].close)}</span></div>${row('1D')}${row('1W')}</button>`}
+function cfChart(){const x=CF.assets[CFA][CFT],H=x.hist,per=CFT==='1D'?86400:604800,n=H.length;if(n<2)return '';
+  const from=CFR?H[n-1][0]-CFR*86400:0,P=H.filter(h=>h[0]>=from);if(P.length<2)return '';
+  const W=900,Ht=260,l=34,r=54,t=10,b=24,x0=P[0][0],x1=P[P.length-1][0],X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(100-v)/100*(Ht-t-b);
+  const lp=P.map(h=>Math.log(h[2])),pmin=Math.min(...lp),pmax=Math.max(...lp),YP=v=>t+(pmax-Math.log(v))/((pmax-pmin)||1)*(Ht-t-b);
+  const line=(k,yf)=>{let d='',pen=false;P.forEach(h=>{if(h[k]==null){pen=false;return}d+=(pen?'L':'M')+X(h[0]).toFixed(1)+' '+yf(h[k]).toFixed(1);pen=true});return d};
+  const Z=CF.zones,band=(a,z,c)=>`<rect x="${l}" y="${Y(z)}" width="${W-l-r}" height="${Y(a)-Y(z)}" fill="var(${c})" opacity=".55"/>`;
+  const yrs=[];for(let y=new Date(x0*1000).getUTCFullYear()+1;;y++){const ts=Date.UTC(y,0,1)/1000;if(ts>x1)break;yrs.push([ts,y])}
+  const pt=[Math.exp(pmin),Math.exp((pmin+pmax)/2),Math.exp(pmax)];
+  return `<div class="chart"><div class="lg"><span><i style="background:var(--acc)"></i>${esc(CFA)} F&amp;G ${CFT}</span><span><i style="background:var(--muted)"></i>${esc(CFA)} price (right, log)</span><span style="margin-left:auto">${[['1D','1D'],['1W','1W']].map(([k,lb])=>`<button class="chip" type="button" data-cft="${k}" aria-pressed="${CFT===k}">${lb}</button>`).join(' ')} <span aria-hidden="true" style="display:inline-block;width:1px;height:14px;background:var(--line);margin:0 6px;vertical-align:middle"></span> ${[[365,'1Y'],[1095,'3Y'],[0,'All']].map(([d,lb])=>`<button class="chip" type="button" data-cfr="${d}" aria-pressed="${CFR===d}">${lb}</button>`).join(' ')}</span></div>
+  <svg viewBox="0 0 ${W} ${Ht}" id="cfsvg" data-x0="${x0}" data-x1="${x1}" aria-label="${esc(CFA)} Fear and Greed history, ${CFT}">
+   ${band(0,Z.ef,'--bull-bg')}${band(Z.greed,100,'--bear-bg')}
+   ${[0,25,50,75,100].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v}</text>`).join('')}
+   ${pt.map(v=>`<text x="${W-r+6}" y="${YP(v)+4}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${MS.fmt(v)}</text>`).join('')}
+   ${yrs.map(([ts,lb])=>`<text x="${X(ts)}" y="${Ht-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${lb}</text>`).join('')}
+   <path d="${line(2,YP)}" fill="none" stroke="var(--muted)" stroke-width="1.2" opacity=".8"/>
+   <path d="${line(1,Y)}" fill="none" stroke="var(--acc)" stroke-width="${CFT==='1D'?1.4:2}"/>
+   <line id="cfcur" x1="0" x2="0" y1="${t}" y2="${Ht-b}" stroke="var(--ink)" stroke-width="1" opacity="0"/>
+  </svg><div class="tip" id="cftip">Hover or tap the chart for a ${cfTf(CFT)}'s reading. Green band = Extreme fear (≤ ${Z.ef}), red band = Extreme greed (above ${Z.greed}).</div></div>`}
+function cfTip(ev){const sv=$('cfsvg');if(!sv||!CF)return;const R=sv.getBoundingClientRect(),W=900,l=34,r=54,x0=+sv.dataset.x0,x1=+sv.dataset.x1;
+  const vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;const ts=x0+(vx-l)/(W-l-r)*(x1-x0);let best=null;
+  for(const h of CF.assets[CFA][CFT].hist){if(h[0]<x0)continue;if(!best||Math.abs(h[0]-ts)<Math.abs(best[0]-ts))best=h}if(!best)return;
+  const c=$('cfcur');c.setAttribute('x1',l+(best[0]-x0)/(x1-x0)*(W-l-r));c.setAttribute('x2',c.getAttribute('x1'));c.setAttribute('opacity','.5');
+  const z=cfZone(best[1]);$('cftip').innerHTML=`${CFT==='1W'?'Week of ':''}${dU(best[0])} · ${esc(CFA)} F&amp;G ${best[1]==null?'–':`<b class="${zcls(z)}">${best[1].toFixed(0)} ${z}</b>`} · close $${MS.fmt(best[2])}`}
+function cfSignals(){const A=CF.assets[CFA],D=A['1D'],Wk=A['1W'],L=CF.labels,S=CF.sources;
+  const cell=(x,k)=>{const g=x.signals.find(s=>s.key===k);if(g.score==null)return '<td class="r muted">–</td><td class="r muted hm">0%</td>';
+    const d=g.prev==null?null:g.score-g.prev;return `<td class="r num"><b class="${zcls(cfZone(g.score))}">${g.score.toFixed(0)}</b>${d==null||Math.abs(d)<1?'':`<span class="usd">${d>0?'+':'−'}${Math.abs(d).toFixed(0)}</span>`}</td><td class="r num hm">${(g.used*100).toFixed(1)}%</td>`};
+  const rows=D.signals.map(g=>`<tr><td><b>${esc(L[g.key])}</b> <span class="muted small">${Math.round(g.weight*100)}%</span><span class="usd" style="font-family:var(--sans)">${esc(S[g.key])}</span></td>${cell(D,g.key)}${cell(Wk,g.key)}</tr>`).join('');
+  return `<div class="xsec"><h3>${esc(CFA)}: the ten signals <small>each 0–100 against ${esc(CFA)}'s own history (1D: last ${CF.tf['1D'].lookback} days, 1W: last ${CF.tf['1W'].lookback} weeks) · small number = change since the bar before</small></h3>
+  <div class="xwrap"><table class="stab"><thead><tr><th>Signal · CFGI weight</th><th class="r">1D</th><th class="r hm">Weight used</th><th class="r">1W</th><th class="r hm">Weight used</th></tr></thead><tbody>${rows}
+  <tr class="wk"><td><b>Score</b> <span class="muted small">${Math.round(D.coverage*100)}% of the weight has data; the rest is shared out</span></td><td class="r num"><b class="${zcls(D.zone)}">${D.score.toFixed(0)}</b></td><td class="hm"></td><td class="r num"><b class="${zcls(Wk.zone)}">${Wk.score.toFixed(0)}</b></td><td class="hm"></td></tr></tbody></table></div></div>`}
+function cfBt(){const A=CF.assets[CFA],sg2=v=>v==null?'–':sg(v);
+  const tb=tf=>{const B=A[tf].backtest,u=tf==='1D'?'D':'W';return `<div class="xsec"><h3>${tf} <small>from ${dU(B.from)}, ${B.bars} ${cfTf(tf)}s · median ${esc(CFA)} move after each reading</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Zone</th><th class="r">${tf==='1D'?'Days':'Weeks'}</th>${B.h.map(h=>`<th class="r">Next ${h}${u}</th><th class="r hm">Up</th>`).join('')}</tr></thead><tbody>${B.rows.map(r=>`<tr${r[0]==='All'?' class="wk"':''}><td class="zc ${r[0]==='All'?'':zcls(r[0])}">${r[0]==='All'?'All '+cfTf(tf)+'s':r[0]}</td><td class="r num">${r[1]}</td>${B.h.map((h,k)=>`<td class="r num ${r[2+2*k]>0?'up':r[2+2*k]<0?'dn':''}">${sg2(r[2+2*k])}</td><td class="r num hm">${r[3+2*k]==null?'–':r[3+2*k]+'%'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`};
+  const am=A['1D'].vs_altme;
+  return `<h3 style="margin-top:6px">${esc(CFA)}: what followed each zone <small style="font-weight:400;text-transform:none;letter-spacing:0">(closed candles, no look-ahead; weights are CFGI's, nothing fitted)</small></h3>
+  <section class="zones">${tb('1D')}${tb('1W')}</section>
+  <div class="small muted"><b>What the test says.</b> ${['1D','1W'].map(tf=>{const B=A[tf].backtest,k=2+2*(B.h.length-1),R=B.rows.filter(r=>r[0]!=='All'&&r[k]!=null),all=B.rows.find(r=>r[0]==='All')[k],best=R.slice().sort((a,b)=>b[k]-a[k])[0],ef=B.rows[0][k],eg=B.rows[4][k],hz='next '+B.h[B.h.length-1]+(tf==='1D'?' days':' weeks');
+    return `${tf}: over the ${hz} the best zone was <b>${best[0]}</b> (${sg(best[k])} vs ${sg(all)} for all ${cfTf(tf)}s); Extreme fear ${ef!=null&&ef>all?'did better':'did worse'} than average (${sg(ef)}), Extreme greed ${eg!=null&&eg>all?'did better':'did worse'} (${sg(eg)}).`}).join(' ')} Across the four coins, greed zones were mostly followed by more gains (momentum carries on) and fear was not a reliable buy, so this reads the crowd's mood, not value. Use it next to the Valuation and SMA tabs, not as a buy or sell signal on its own.${am?` BTC 1D moves with the public Crypto Fear &amp; Greed (alternative.me): correlation ${am.corr} over ${am.days} days; theirs is ${am.now} today.`:''}</div>`}
+function cfgiOurs(){if(!CF){loadCfgi();return '<div class="empty">Loading our Fear &amp; Greed…</div>'}if(CF.err||!CF.assets||!CF.assets[CFA])return '<div class="empty">No CFGI-style Fear &amp; Greed snapshot yet.</div>';
+  const syms=Object.keys(CF.assets);
+  return `<h2>Our Fear &amp; Greed (CFGI method): ${syms.map(esc).join(', ')} on 1D and 1W</h2>
+  <div class="note">Built here with CFGI's ten signals and published weights: Price 30%, Impulse 30%, and 5% each for Volatility, Volume, Technical, Dominance, Order book, Search, Social and Whale. Each signal is scored 0–100 against the coin's <b>own</b> history, so 80 means greedy <b>for this coin</b>. Search, Social and Whale have no free history yet, and Order book has none either (BTC and ETH use the Binance taker-buy share instead), so their weight is shared out over the signals that have data. Zones: 0–${CF.zones.ef} Extreme fear, to ${CF.zones.fear} Fear, to ${CF.zones.neutral} Neutral, to ${CF.zones.greed} Greed, above that Extreme greed. 1D updates after each daily close; 1W after each Monday–Sunday week closes. Tap a coin for its chart and signals.</div>
+  <section class="cfgrid">${syms.map(cfCard).join('')}</section>
+  ${cfChart()}
+  ${cfSignals()}
+  ${cfBt()}`}
 /* CFGI widget (cfgi.io, free to embed with its attribution line; display only: nothing is stored or used in our scores) */
 const cfgiTheme=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'};
 const cfgiFrame=(sym,title)=>`<iframe src="https://cfgi.io/widget/embed/?symbol=${encodeURIComponent(sym)}&theme=${cfgiTheme()}&timeframe=1d" width="360" height="306" style="border:0;max-width:100%;border-radius:10px" loading="lazy" title="${esc(title)}"></iframe><div class="small muted"><a href="https://cfgi.io/" target="_blank" rel="noopener">Fear and Greed Index by CFGI</a></div>`;
-function renderFg(){return cfgiPanel()}
+function renderFg(){return cfgiOurs()+'<div style="height:8px"></div>'+cfgiPanel()}
 function cfgiPanel(){const L=['MARKET','BTC',...ORDER.filter(x=>x!=='BTC')];
   return `<h2>Crypto Fear &amp; Greed (CFGI), all assets</h2><div class="small muted">CFGI's score for the whole crypto market, BTC and every coin on this board, in USD. It is built from volatility, volume, momentum, technicals, social, dominance, search trends, whales, order books and price. Shown as CFGI's free widgets, with their attribution kept; widgets load as you scroll. A coin CFGI does not cover shows their own notice in its box.</div>
   <div style="margin:12px 0"><input id="cfgiq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search coins" autocomplete="off" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="cfgin" class="small muted"></span></div>
@@ -472,6 +534,9 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if
   const g=e.target.closest('[data-go]');if(g){const k=g.getAttribute('data-go');location.hash=k==='overview'?'':k;if(k==='overview')render();window.scrollTo(0,0);return}
   const fb=e.target.closest('[data-filter]');if(fb){FILTER=fb.getAttribute('data-filter');render();return}
   const fs2=e.target.closest('[data-fgs]');if(fs2){FGS=fs2.getAttribute('data-fgs');render();return}
+  const ca=e.target.closest('[data-cfa]');if(ca){CFA=ca.getAttribute('data-cfa');render();return}
+  const ct=e.target.closest('[data-cft]');if(ct){CFT=ct.getAttribute('data-cft');render();return}
+  const cr=e.target.closest('[data-cfr]');if(cr){CFR=+cr.getAttribute('data-cfr');render();return}
   const fr=e.target.closest('[data-fgr]');if(fr){FGR=+fr.getAttribute('data-fgr');render();return}
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
@@ -482,6 +547,8 @@ document.addEventListener('input',e=>{if(!e.target||e.target.id!=='cfgiq')return
   const x=$('cfgiextra');x.innerHTML=q&&!n&&q.length>=2?`<div class="xsec"><h3>${esc(q)} <small>(not on this board)</small></h3>${cfgiFrame(q,'CFGI '+q+' Fear and Greed')}</div>`:'';
   $('cfgin').textContent=q?(n?n+' match'+(n>1?'es':''):'Not on the board; showing CFGI for '+q+' if they cover it'):''});
 document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
+document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#cfsvg'))cfTip(e)});
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#cfsvg'))cfTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 (async function(){await Promise.all([load(),loadSma(),loadFg()]);render()})();
 })();

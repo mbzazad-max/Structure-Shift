@@ -59,11 +59,15 @@ jobs:
         run: node build/altfg.js md
       - name: Alt Fear & Greed test
         run: node tests/altfg.js md
+      - name: Build our CFGI-style Fear & Greed (BTC, ETH, SOL, BNB on 1D and 1W, from the same Market-Data candles)
+        run: node build/cfgi.js md
+      - name: CFGI-style Fear & Greed test
+        run: node tests/cfgi.js md
       - name: Save the new board (one commit)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json
+          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json public/btc-valuation/cfgi.json
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git commit -q -m "Board build $(node -p "require('./public/freshness.json').generated")"
           for i in 1 2 3 4 5; do git push -q origin HEAD:main && exit 0; git pull -q --rebase origin main; sleep $((i*2)); done

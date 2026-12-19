@@ -789,5 +789,99 @@
     ]
    }
   }
+ },
+ "cfgi": {
+  "_about": "CFGI-style Fear & Greed for BTC, ETH, SOL, BNB on 1D and 1W (owner request 19 Dec 2026; spec claude/fearGreed/fear-greed-index-spec.md in the Trading project, timeframes changed to 1D and 1W). build/cfgi.js. Weights = cfgi.io's published weights, not fitted. Signals without free data are empty slots and their weight is shared out over the rest.",
+  "assets": [
+   {
+    "sym": "BTC",
+    "taker": "whale/taker_1d.csv"
+   },
+   {
+    "sym": "ETH",
+    "taker": "whale/eth/taker_1d.csv"
+   },
+   {
+    "sym": "SOL"
+   },
+   {
+    "sym": "BNB"
+   }
+  ],
+  "weights": {
+   "price": 0.3,
+   "impulse": 0.3,
+   "volatility": 0.05,
+   "volume": 0.05,
+   "technical": 0.05,
+   "dominance": 0.05,
+   "orderbook": 0.05,
+   "search": 0.05,
+   "social": 0.05,
+   "whale": 0.05
+  },
+  "zones": {
+   "ef": 24,
+   "fear": 44,
+   "neutral": 55,
+   "greed": 75
+  },
+  "smooth": 3,
+  "tf": {
+   "1D": {
+    "lookback": 365,
+    "min_bars": 180,
+    "ma_fast": 50,
+    "ma_slow": 200,
+    "slope": 20,
+    "impulse": 14,
+    "ret_win": 90,
+    "vol_win": 20,
+    "volume_avg": 30,
+    "horizons": [
+     30,
+     90
+    ]
+   },
+   "1W": {
+    "lookback": 208,
+    "min_bars": 104,
+    "ma_fast": 10,
+    "ma_slow": 40,
+    "slope": 4,
+    "impulse": 4,
+    "ret_win": 26,
+    "vol_win": 8,
+    "volume_avg": 12,
+    "horizons": [
+     4,
+     13
+    ]
+   }
+  },
+  "labels": {
+   "price": "Price",
+   "impulse": "Impulse",
+   "volatility": "Volatility",
+   "volume": "Volume",
+   "technical": "Technical",
+   "dominance": "Dominance",
+   "orderbook": "Order book",
+   "search": "Search",
+   "social": "Social",
+   "whale": "Whale"
+  },
+  "sources": {
+   "price": "Close vs its fast and slow SMA (1D 50/200 days, 1W 10/40 weeks) and the slow SMA's slope",
+   "impulse": "Move over the last 14 days (1W: 4 weeks), raw and in sigmas of recent moves",
+   "volatility": "Realised volatility (20 days / 8 weeks); counts as greed when price is rising, fear when falling",
+   "volume": "Volume vs its average (30 days / 12 weeks)",
+   "technical": "Average of RSI(14), Stochastic %K and the MACD histogram",
+   "dominance": "BTC: change in BTC dominance (CRYPTOCAP:BTC.D). Alts: coin vs BTC change",
+   "orderbook": "No order-book history exists; stands in with the Binance taker-buy share of volume (BTC, ETH only)",
+   "search": "No free history (Google Trends has no official API)",
+   "social": "No free history (Reddit/X/LunarCrush are paid or closed)",
+   "whale": "No usable history yet (Market-Data has about 2 months of BTC whale tiers)"
+  }
  }
 }
