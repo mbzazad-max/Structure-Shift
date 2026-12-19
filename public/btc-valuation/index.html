@@ -206,6 +206,8 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 @media (max-width:560px){.cfgrid{grid-template-columns:minmax(0,1fr)}}
 .cfcard{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
 .cfcard[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.chart.cfx{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;border-radius:0;border:0;overflow:auto;padding:max(12px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.chart.cfx>*{flex:none}
 .cfrow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 </style>
 
@@ -439,30 +441,41 @@ function cfCard(sym){const A=CF.assets[sym];if(!A)return '';const Z=CF.zones;
 function zoneLine(P,X,Y){const w=CFT==='1D'?1.6:2.2,paths={};let prev=null;
   P.forEach(h=>{if(h[1]==null){prev=null;return}const z=zcls(cfZone(h[1]));if(prev)(paths[z]=paths[z]||[]).push('M'+X(prev[0]).toFixed(1)+' '+Y(prev[1]).toFixed(1)+'L'+X(h[0]).toFixed(1)+' '+Y(h[1]).toFixed(1));prev=h});
   return Object.entries(paths).map(([z,d])=>`<path d="${d.join('')}" fill="none" stroke="var(--${z})" stroke-width="${w}" stroke-linecap="round"/>`).join('')}
+/* RSI(7) of the closes in the coin's history file (Wilder), cached per coin and timeframe; drawn on the F&G's own 0-100 axis */
+const CFRSI={};let CFRS=true,CFX=false;
+function cfRsi(sym,tf){const k=sym+'|'+tf;if(CFRSI[k])return CFRSI[k];const c=CFD[sym][tf].hist.map(h=>h[2]),n=7,o=new Array(c.length).fill(null);let g=0,l=0;
+  for(let i=1;i<c.length;i++){const d=c[i]-c[i-1],u=Math.max(d,0),dn=Math.max(-d,0);if(i<=n){g+=u;l+=dn;if(i===n){g/=n;l/=n;o[i]=100-100/(1+g/(l||1e-12))}}else{g=(g*(n-1)+u)/n;l=(l*(n-1)+dn)/n;o[i]=100-100/(1+g/(l||1e-12))}}
+  return CFRSI[k]=o}
+/* chart size: normal = 900 x 260; full screen = the window's shape, so text keeps its size */
+function cfDims(){if(!CFX)return {W:900,Ht:260};const vw=innerWidth-28,vh=innerHeight-(innerWidth<700?(innerWidth<innerHeight?300:130):150);return {W:Math.max(300,Math.round(vw)),Ht:Math.max(260,Math.round(vh))}}
+const cfSep='<span aria-hidden="true" style="display:inline-block;width:1px;height:14px;background:var(--line);margin:0 6px;vertical-align:middle"></span>';
 function cfChart(){const Dd=CFD[CFA];if(!Dd||Dd==='loading'){loadCfd(CFA);return `<div class="chart"><div class="empty">Loading ${esc(CFA)} history…</div></div>`}if(Dd.err)return '';
   const H=Dd[CFT].hist,n=H.length;if(n<2)return `<div class="chart"><div class="lg"><span>${esc(CFA)} ${CFT}</span><span style="margin-left:auto">${[['1D','1D'],['1W','1W']].map(([k,lb])=>`<button class="chip" type="button" data-cft="${k}" aria-pressed="${CFT===k}">${lb}</button>`).join(' ')}</span></div><div class="empty">${esc(CFA)} has no ${CFT} score yet: 1W needs about 3 years of weekly candles.</div></div>`;
-  const from=CFR?H[n-1][0]-CFR*86400:0,P=H.filter(h=>h[0]>=from);if(P.length<2)return '';
-  const W=900,Ht=260,l=34,r=54,t=10,b=24,x0=P[0][0],x1=P[P.length-1][0],X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(100-v)/100*(Ht-t-b);
+  const RS=cfRsi(CFA,CFT),from=CFR?H[n-1][0]-CFR*86400:0,i0=Math.max(0,H.findIndex(h=>h[0]>=from)),P=H.slice(i0).map((h,k)=>[h[0],h[1],h[2],RS[i0+k]]);if(P.length<2)return '';
+  const {W,Ht}=cfDims(),l=34,r=54,t=10,b=24,x0=P[0][0],x1=P[P.length-1][0],X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(100-v)/100*(Ht-t-b);
   const lp=P.map(h=>Math.log(h[2])),pmin=Math.min(...lp),pmax=Math.max(...lp),YP=v=>t+(pmax-Math.log(v))/((pmax-pmin)||1)*(Ht-t-b);
   const line=(k,yf)=>{let d='',pen=false;P.forEach(h=>{if(h[k]==null){pen=false;return}d+=(pen?'L':'M')+X(h[0]).toFixed(1)+' '+yf(h[k]).toFixed(1);pen=true});return d};
   const Z=CF.zones,band=(a,z,c)=>`<rect x="${l}" y="${Y(z)}" width="${W-l-r}" height="${Y(a)-Y(z)}" fill="var(${c})" opacity=".55"/>`;
   const yrs=[];for(let y=new Date(x0*1000).getUTCFullYear()+1;;y++){const ts=Date.UTC(y,0,1)/1000;if(ts>x1)break;yrs.push([ts,y])}
-  const pt=[Math.exp(pmin),Math.exp((pmin+pmax)/2),Math.exp(pmax)];
-  return `<div class="chart"><div class="lg"><span>${esc(CFA)} F&amp;G ${CFT}: ${[['zEF','Extreme fear'],['zF','Fear'],['zN','Neutral'],['zG','Greed'],['zEG','Extreme greed']].map(([c,l])=>`<i style="background:var(--${c})"></i>${l}`).join(' ')}</span><span><i style="background:var(--ink);height:4px"></i>${esc(CFA)} price (right, log)</span><span style="margin-left:auto">${[['1D','1D'],['1W','1W']].map(([k,lb])=>`<button class="chip" type="button" data-cft="${k}" aria-pressed="${CFT===k}">${lb}</button>`).join(' ')} <span aria-hidden="true" style="display:inline-block;width:1px;height:14px;background:var(--line);margin:0 6px;vertical-align:middle"></span> ${[[365,'1Y'],[1095,'3Y'],[0,'All']].map(([d,lb])=>`<button class="chip" type="button" data-cfr="${d}" aria-pressed="${CFR===d}">${lb}</button>`).join(' ')}</span></div>
-  <svg viewBox="0 0 ${W} ${Ht}" id="cfsvg" data-x0="${x0}" data-x1="${x1}" aria-label="${esc(CFA)} Fear and Greed history, ${CFT}">
+  const pt=[Math.exp(pmin),Math.exp((pmin+pmax)/2),Math.exp(pmax)],rNow=P[P.length-1][3];
+  const rTxt=rNow==null?'':`<span class="small" title="RSI(7) of the last closed ${cfTf(CFT)}">RSI(7) now <b class="num ${rNow<30?'zEF':rNow>70?'zEG':''}">${rNow.toFixed(0)}</b>${rNow<30?' (below 30)':rNow>70?' (above 70)':''}</span>`;
+  return `<div class="chart${CFX?' cfx':''}" id="cfchart"><div class="lg"><span>${esc(CFA)} F&amp;G ${CFT}: ${[['zEF','Extreme fear'],['zF','Fear'],['zN','Neutral'],['zG','Greed'],['zEG','Extreme greed']].map(([c,l])=>`<i style="background:var(--${c})"></i>${l}`).join(' ')}</span><span><i style="background:var(--ink);height:4px"></i>${esc(CFA)} price (right, log)</span>${CFRS?`<span><i style="background:repeating-linear-gradient(90deg,var(--acc) 0 5px,transparent 5px 8px)"></i>RSI(7), same 0–100 scale</span>`:''}${rTxt}<span style="margin-left:auto">${[['1D','1D'],['1W','1W']].map(([k,lb])=>`<button class="chip" type="button" data-cft="${k}" aria-pressed="${CFT===k}">${lb}</button>`).join(' ')} ${cfSep} ${[[365,'1Y'],[1095,'3Y'],[0,'All']].map(([d,lb])=>`<button class="chip" type="button" data-cfr="${d}" aria-pressed="${CFR===d}">${lb}</button>`).join(' ')} ${cfSep} <button class="chip" type="button" data-cfrsi="1" aria-pressed="${CFRS}">RSI(7)</button> <button class="chip" type="button" data-cfx="1" title="${CFX?'Exit full screen (Esc)':'Full screen'}">${CFX?'✕ Close':'⤢ Full screen'}</button></span></div>
+  <svg viewBox="0 0 ${W} ${Ht}" id="cfsvg" data-x0="${x0}" data-x1="${x1}" data-w="${W}" aria-label="${esc(CFA)} Fear and Greed history, ${CFT}">
    ${band(0,Z.ef,'--bull-bg')}${band(Z.greed,100,'--bear-bg')}
    ${[0,25,50,75,100].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v}</text>`).join('')}
+   ${CFRS?[30,70].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--acc)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>`).join(''):''}
    ${pt.map(v=>`<text x="${W-r+6}" y="${YP(v)+4}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${MS.fmt(v)}</text>`).join('')}
    ${yrs.map(([ts,lb])=>`<text x="${X(ts)}" y="${Ht-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${lb}</text>`).join('')}
+   ${CFRS?`<path d="${line(3,Y)}" fill="none" stroke="var(--acc)" stroke-width="1" stroke-dasharray="5 3" opacity=".7"/>`:''}
    <path d="${line(2,YP)}" fill="none" stroke="var(--ink)" stroke-width="2.2" opacity=".9"/>
    ${zoneLine(P,X,Y)}
    <line id="cfcur" x1="0" x2="0" y1="${t}" y2="${Ht-b}" stroke="var(--ink)" stroke-width="1" opacity="0"/>
-  </svg><div class="tip" id="cftip">Hover or tap the chart for a ${cfTf(CFT)}'s reading. Green band = Extreme fear (≤ ${Z.ef}), red band = Extreme greed (above ${Z.greed}).</div></div>`}
-function cfTip(ev){const sv=$('cfsvg');if(!sv||!CF)return;const R=sv.getBoundingClientRect(),W=900,l=34,r=54,x0=+sv.dataset.x0,x1=+sv.dataset.x1;
-  const vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;const ts=x0+(vx-l)/(W-l-r)*(x1-x0);let best=null;
-  for(const h of CFD[CFA][CFT].hist){if(h[0]<x0)continue;if(!best||Math.abs(h[0]-ts)<Math.abs(best[0]-ts))best=h}if(!best)return;
+  </svg>${CFX&&innerWidth<innerHeight&&innerWidth<700?'<div class="small muted">Turn your phone sideways for a wider chart.</div>':''}<div class="tip" id="cftip">Hover or tap the chart for a ${cfTf(CFT)}'s reading. Green band = Extreme fear (≤ ${Z.ef}), red band = Extreme greed (above ${Z.greed})${CFRS?'; dotted lines = RSI(7) 30 and 70':''}.</div></div>`}
+function cfTip(ev){const sv=$('cfsvg');if(!sv||!CF)return;const R=sv.getBoundingClientRect(),W=+sv.dataset.w||900,l=34,r=54,x0=+sv.dataset.x0,x1=+sv.dataset.x1;
+  const vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;const ts=x0+(vx-l)/(W-l-r)*(x1-x0);let best=null,bi=-1;const H=CFD[CFA][CFT].hist,RS=cfRsi(CFA,CFT);
+  H.forEach((h,i)=>{if(h[0]<x0)return;if(!best||Math.abs(h[0]-ts)<Math.abs(best[0]-ts)){best=h;bi=i}});if(!best)return;
   const c=$('cfcur');c.setAttribute('x1',l+(best[0]-x0)/(x1-x0)*(W-l-r));c.setAttribute('x2',c.getAttribute('x1'));c.setAttribute('opacity','.5');
-  const z=cfZone(best[1]);$('cftip').innerHTML=`${CFT==='1W'?'Week of ':''}${dU(best[0])} · ${esc(CFA)} F&amp;G ${best[1]==null?'–':`<b class="${zcls(z)}">${best[1].toFixed(0)} ${z}</b>`} · close $${MS.fmt(best[2])}`}
+  const z=cfZone(best[1]),rv=RS[bi];$('cftip').innerHTML=`${CFT==='1W'?'Week of ':''}${dU(best[0])} · ${esc(CFA)} F&amp;G ${best[1]==null?'–':`<b class="${zcls(z)}">${best[1].toFixed(0)} ${z}</b>`} · RSI(7) ${rv==null?'–':`<b class="${rv<30?'zEF':rv>70?'zEG':''}">${rv.toFixed(0)}</b>`} · close $${MS.fmt(best[2])}`}
 function cfSignals(){const A=CF.assets[CFA],D=A['1D'],Wk=A['1W'],L=CF.labels,S=CF.sources;
   const cell=(x,k)=>{const g=x.signals.find(s=>s.key===k);if(g.score==null||x.score==null)return '<td class="r muted">–</td><td class="r muted hm">0%</td>';
     const d=g.prev==null?null:g.score-g.prev;return `<td class="r num"><b class="${zcls(cfZone(g.score))}">${g.score.toFixed(0)}</b>${d==null||Math.abs(d)<1?'':`<span class="usd">${d>0?'+':'−'}${Math.abs(d).toFixed(0)}</span>`}</td><td class="r num hm">${(g.used*100).toFixed(1)}%</td>`};
@@ -649,6 +662,8 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if
   const ca=e.target.closest('[data-cfa]');if(ca){CFA=ca.getAttribute('data-cfa');render();if(ca.tagName==='TR'){const t=$('cfsel');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}return}
   const cs=e.target.closest('[data-cfs]');if(cs){CFS=cs.getAttribute('data-cfs');render();return}
   const ct=e.target.closest('[data-cft]');if(ct){CFT=ct.getAttribute('data-cft');render();return}
+  const cx=e.target.closest('[data-cfx]');if(cx){CFX=!CFX;document.body.style.overflow=CFX?'hidden':'';render();return}
+  const crs=e.target.closest('[data-cfrsi]');if(crs){CFRS=!CFRS;render();return}
   const cr=e.target.closest('[data-cfr]');if(cr){CFR=+cr.getAttribute('data-cfr');render();return}
   const gga=e.target.closest('[data-gga]');if(gga){GGA=gga.getAttribute('data-gga');render();const t=$('ggsel');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
   const ggt=e.target.closest('[data-ggt]');if(ggt){GGT=ggt.getAttribute('data-ggt');render();return}
@@ -657,6 +672,8 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
 window.addEventListener('hashchange',render);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CFX){CFX=false;document.body.style.overflow='';render()}});
+let cfRz=null;addEventListener('resize',()=>{if(!CFX)return;clearTimeout(cfRz);cfRz=setTimeout(render,150)});
 /* every-coin table search: hides rows in place (no re-render, so typing keeps focus) */
 document.addEventListener('input',e=>{if(!e.target||e.target.id!=='cfq')return;CFQ=e.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');let n=0;
   document.querySelectorAll('[data-cfq]').forEach(r=>{const ok=!CFQ||r.getAttribute('data-cfq').startsWith(CFQ);r.style.display=ok?'':'none';if(ok)n++});
