@@ -161,6 +161,22 @@ function coinSeries(rows, cfg) {
   }
   return out;
 }
+// USD side of a coin (owner, 19 Dec 2026: "i like it with btc but it somehow still confluence with usd"): the same gap method on the
+// coin's own USD daily closes (200-day average, sigma vs its last 2 years), plus its 200-week average and drop from its highest close.
+function usdSide(md, coinSid, K) {
+  const X = readCsv(md, coinSid + '/1D'); if (!X || X.c.length < K.sma + K.zmin_short) return null;
+  const c = X.c, L = c.length, lc = c.map(Math.log), dev = []; let s = 0, ath = 0, athT = null;
+  for (let i = 0; i < L; i++) { s += lc[i]; if (i >= K.sma) s -= lc[i - K.sma]; dev.push(i >= K.sma - 1 ? lc[i] - s / K.sma : null); if (c[i] > ath) { ath = c[i]; athT = X.t[i]; } }
+  const H = dev.slice(Math.max(0, L - 1 - K.zwin), L - 1).filter(v => v != null); if (H.length < K.zmin_short) return null;
+  const z = dev[L - 1] / Math.sqrt(H.reduce((a, v) => a + v * v, 0) / H.length), w = 1400;
+  const avgW = L >= w ? Math.exp(lc.slice(-w).reduce((a, v) => a + v, 0) / w) : null;
+  return { t: X.t[L - 1], close: c[L - 1], fair: Math.exp(lc[L - 1] - dev[L - 1]), z: +z.toFixed(2), gap: +((Math.exp(dev[L - 1]) - 1) * 100).toFixed(1),
+    w200: avgW, w200_gap: avgW ? +((c[L - 1] / avgW - 1) * 100).toFixed(1) : null, ath, ath_t: athT, from_ath: +((c[L - 1] / ath - 1) * 100).toFixed(1) };
+}
+// BTC side zone vs USD side zone: both past 1 sigma the same way = agree (the strong case in the backtest)
+function agree(zBtcCoin, zUsd) { const b = -zBtcCoin;   // + = coin above fair vs BTC
+  if (b >= 1 && zUsd >= 1) return 'Both expensive'; if (b <= -1 && zUsd <= -1) return 'Both cheap';
+  if ((b >= 1 && zUsd <= -1) || (b <= -1 && zUsd >= 1)) return 'Mixed'; return null; }
 const coinZone = z => z <= -2 ? 'Extreme greed' : z <= -1 ? 'Greed' : z < 1 ? 'Neutral' : z < 2 ? 'Fear' : 'Extreme fear';
 const zone = (s, cut) => s <= cut.ef ? 'Extreme fear' : s <= cut.fear ? 'Fear' : s < cut.greed ? 'Neutral' : s < cut.eg ? 'Greed' : 'Extreme greed';
 
@@ -178,7 +194,7 @@ function readCmc(md) {
   return [...byDay.values()].sort((a, b) => a.t - b.t);
 }
 
-module.exports = { history, score, coinSeries, coinZone, zone, dirs, ratio, readCsv, readFng, readCmc };
+module.exports = { history, score, coinSeries, coinZone, usdSide, agree, zone, dirs, ratio, readCsv, readFng, readCmc };
 
 if (require.main === module) {
   const MD = path.resolve(process.argv[2] || 'md'), A = CFG.altfg;
@@ -206,7 +222,9 @@ if (require.main === module) {
     if (fresh && d1.structure === 'Bearish' && Math.max(...W) >= K.turn.z) turn = { side: 'buy', t: ev.t, text: 'Was stretched cheap, 1D turned back: coin starting to gain vs BTC' };
     const R = L.slice(-K.turn.days - 1).map(q => q.rsi7).filter(v => v != null), wAtr = z.atr ? z.atr * Math.sqrt(7) : null;
     const rsiTag = turn && turn.side === 'sell' ? Math.min(...R) < 30 : turn && turn.side === 'buy' ? Math.max(...R) > 70 : null;
-    coins.push({ sym, score: +z.score.toFixed(1), zone: coinZone(z.z), rsi7: z.rsi7 == null ? null : +z.rsi7.toFixed(1), rsi_confirms: rsiTag,
+    const pc = CFG.pairs.find(q => q.sym === sym), U = pc ? usdSide(MD, pc.coin, K) : null, ag = U ? agree(z.z, U.z) : null;
+    if (turn) turn.usd = U ? (turn.side === 'sell' ? U.z >= 1 : U.z <= -1) : null;   // signal backed by the USD chart = strong
+    coins.push({ sym, score: +z.score.toFixed(1), zone: coinZone(z.z), usd: U, agree: ag, rsi7: z.rsi7 == null ? null : +z.rsi7.toFixed(1), rsi_confirms: rsiTag,
       atr_gap: wAtr ? +((z.fair - z.r) / wAtr).toFixed(2) : null,   // + = coin above fair, in weekly ATRs of BTC/coin
       z: +z.z.toFixed(2), gap: +(-z.gap).toFixed(1), fair: z.fair, now: c.price,
       fair_usd: btcNow ? btcNow / z.fair : null, now_usd: btcNow && c.price ? btcNow / c.price : null, wk: wk ? +wk.score.toFixed(1) : null,
