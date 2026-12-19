@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-19 07:08 UTC",
- "checked_at": 1797664132,
+ "generated": "2026-12-19 07:13 UTC",
+ "checked_at": 1797664414,
  "series": [
   {
    "id": "binance/BTCUSDT/1H",
@@ -1759,5 +1759,5 @@
   }
  ],
  "kept": [],
- "last_result": "Built 49 of 49 rows, 2 status changes."
+ "last_result": "Built 49 of 49 rows, 0 status changes."
 }
