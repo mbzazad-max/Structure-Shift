@@ -791,7 +791,7 @@
   }
  },
  "cfgi": {
-  "_about": "CFGI-style Fear & Greed for BTC, ETH, SOL, BNB and (all_pairs) every other BTC Valuation coin on 1D and 1W (owner request 19 Dec 2026; spec claude/fearGreed/fear-greed-index-spec.md in the Trading project, timeframes changed to 1D and 1W). build/cfgi.js. Weights = cfgi.io's published weights, not fitted. Signals without free data are empty slots and their weight is shared out over the rest.",
+  "_about": "CFGI-style Fear & Greed for BTC, ETH, SOL, BNB and (all_pairs) every other BTC Valuation coin on 1D and 1W (owner request 19 Dec 2026; spec claude/fearGreed/fear-greed-index-spec.md in the Trading project, timeframes changed to 1D and 1W). build/cfgi.js. Weights = cfgi.io's published weights, not fitted. Order book, Search and Whale read Market-Data data/sentiment/ (added 19 Dec 2026); Social is skipped. Signals without data are empty slots and their weight is shared out over the rest.",
   "assets": [
    {
     "sym": "BTC",
@@ -878,13 +878,31 @@
    "volume": "Volume vs its average (30 days / 12 weeks)",
    "technical": "Average of RSI(14), Stochastic %K and the MACD histogram",
    "dominance": "BTC: change in BTC dominance (CRYPTOCAP:BTC.D). Alts: coin vs BTC change",
-   "orderbook": "No order-book history exists; stands in with the Binance taker-buy share of volume (BTC, ETH only)",
-   "search": "No free history (Google Trends has no official API)",
-   "social": "No free history (Reddit/X/LunarCrush are paid or closed)",
-   "whale": "No usable history yet (Market-Data has about 2 months of BTC whale tiers)"
+   "orderbook": "Bid vs ask depth within 2% of price, Binance futures order book (daily mean, from 2023); before that BTC and ETH use the Binance taker-buy share",
+   "search": "Wikipedia page views, 7-day average (free stand-in for Google Trends), coins with their own article",
+   "social": "Skipped: no free history (Reddit/X/LunarCrush are paid or closed); weight shared out",
+   "whale": "Binance top-trader long/short position ratio (the top 20% of accounts by margin), daily mean"
   },
   "all_pairs": true,
-  "min_days": 400
+  "min_days": 400,
+  "sentiment": {
+   "_about": "Market-Data data/sentiment/ (tools/fetch_sentiment.py, daily). Order book, Search and Whale added 19 Dec 2026 (owner: fill them from free sources, skip Social). carry_days: a 1D bar may use a value up to this many days old (the archive posts a day the next morning). week_min_days: a 1W bar needs this many days of the week.",
+   "orderbook": {
+    "file": "sentiment/orderbook/{SYM}.csv",
+    "col": "imb2"
+   },
+   "whale": {
+    "file": "sentiment/whale/{SYM}.csv",
+    "col": "top_pos"
+   },
+   "search": {
+    "file": "sentiment/search/{SYM}.csv",
+    "col": "views",
+    "mean_days": 7
+   },
+   "carry_days": 2,
+   "week_min_days": 5
+  }
  },
  "gauges": {
   "_about": "Market gauges Fear & Greed (CFGI method from build/cfgi.js, same 1D/1W settings and zones) and one market regime reading. build/gauges.js. Owner request 19 Dec 2026: 'i want 1 & 2 both, make sure u don't miss usdt.d+usdt.c'. invert = rising means fear (stablecoin dominance), so the score is 100 minus the raw one. BTC.D is shown raw: high = BTC leading. Data: Market-Data tv/CRYPTOCAP_<id>_1D.csv, days after it ends made from the closed 4H file.",

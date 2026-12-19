@@ -14,9 +14,16 @@
      4 Volume     volume / its average over the previous bars (high participation = greed)
      5 Technical  mean of RSI(14), Stochastic %K(14,3) and the rank of the MACD(12,26,9) histogram / close
      6 Dominance  BTC: change in BTC.D (CRYPTOCAP:BTC.D) over N bars; ETH/SOL/BNB: coin/BTC change over N bars
-     7 Order book no order-book history exists, so Binance taker-buy share of volume stands in (BTC, ETH only;
-                  Market-Data whale/taker_1d.csv); SOL and BNB have no taker series, so the slot is empty
-     8 Search, 9 Social, 10 Whale: no free history in Market-Data (Whale has ~2 months of BTC tiers only) -> empty slots
+     7 Order book (bid - ask) / (bid + ask) notional within 2% of price (the spec's 1-2% band), daily mean of the Binance
+                  futures bookDepth snapshots (Market-Data sentiment/orderbook/<SYM>.csv, from 2023). Before that, BTC and ETH
+                  fall back on the Binance taker-buy share of volume (whale/taker_1d.csv), the old stand-in
+     8 Search     Wikipedia page views, 7-day mean (1W: the week's mean), the free stand-in for Google Trends
+                  (sentiment/search/<SYM>.csv, from 2015; coins with their own article only)
+     9 Social     skipped (owner, 19 Dec 2026: "thn we just skip social"; no free history) -> empty slot, weight shared out
+    10 Whale      Binance top-trader long/short position ratio (top 20% of accounts by margin = the large holders on
+                  Binance futures), daily mean (sentiment/whale/<SYM>.csv, from 2020-09 for BTC, 2021-12 for most coins).
+                  More whale longs = greed. Exchange-flow whale data (the spec's idea) has no free history.
+   Order book, Search and Whale added 19 Dec 2026 (owner: fill them from free sources, skip Social).
    The backtest below (forward returns by zone) is recomputed on every build and saved with the scores. */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -61,6 +68,17 @@ function toWeek(D, extra) {
   }
   push(); return o;
 }
+
+// Market-Data sentiment series (order book, whale, search): one value per UTC day -> Map(time -> value)
+function daySeries(file, col) { if (!fs.existsSync(file)) return null; const L = fs.readFileSync(file, 'utf8').trim().split('\n'), k = L[0].split(',').indexOf(col);
+  if (k < 0) return null; const M = new Map(); for (let i = 1; i < L.length; i++) { const r = L[i].split(','); if (r[k] === '' || r[k] == null) continue; const t = +r[0], v = +r[k]; if (isFinite(t) && isFinite(v)) M.set(t, v); }
+  return M.size ? M : null; }
+// value on each 1D bar: that day's, else the latest within `carry` days before (the archive posts a day the next morning)
+function onDays(T, M, carry) { if (!M) return null; return T.map(t => { for (let k = 0; k <= carry; k++) { const v = M.get(t - k * DAY); if (v != null) return v; } return null; }); }
+// mean over each Monday week of the 1W bars, needing at least `min` of its days
+function onWeeks(T, M, min) { if (!M) return null; return T.map(w => { let s = 0, k = 0; for (let d = 0; d < 7; d++) { const v = M.get(w + d * DAY); if (v != null) { s += v; k++; } } return k >= min ? s / k : null; }); }
+// trailing mean over `n` days (search: smooths the weekday pattern of page views)
+function dayMean(M, n) { if (!M) return null; const o = new Map(); for (const t of M.keys()) { let s = 0, k = 0; for (let d = 0; d < n; d++) { const v = M.get(t - d * DAY); if (v != null) { s += v; k++; } } if (k === n) o.set(t, s / n); } return o; }
 
 // ---------- indicators (arrays aligned to bars; null until enough data) ----------
 const sma = (a, n) => { const o = new Array(a.length).fill(null); let s = 0;
@@ -115,10 +133,11 @@ function signals(B, P, ext) {
   const sig = ema(macd, 9), hist = c.map((x, i) => i >= 33 ? (macd[i] - sig[i]) / x : null), rH = R(hist);
   const technical = c.map((_, i) => mean([r14[i], st[i], rH[i]]));
 
-  const dominance = ext.dom ? R(ext.dom) : new Array(n).fill(null);
-  const orderbook = ext.taker ? R(ext.taker) : new Array(n).fill(null);
-  const none = new Array(n).fill(null);
-  return { price, impulse, volatility, volume, technical, dominance, orderbook, search: none, social: none, whale: none };
+  const none = new Array(n).fill(null), rk = a => a ? R(a) : none;
+  const dominance = rk(ext.dom);
+  // order book: depth imbalance where the archive has enough history for a rank, else the taker-buy stand-in (BTC, ETH)
+  const rD = rk(ext.depth), rT = rk(ext.taker), orderbook = c.map((_, i) => rD[i] != null ? rD[i] : rT[i]);
+  return { price, impulse, volatility, volume, technical, dominance, orderbook, search: rk(ext.search), social: none, whale: rk(ext.whale) };
 }
 const KEYS = ['price', 'impulse', 'volatility', 'volume', 'technical', 'dominance', 'orderbook', 'search', 'social', 'whale'];
 const zone = (s, Z) => s == null ? null : s <= Z.ef ? 'Extreme fear' : s <= Z.fear ? 'Fear' : s <= Z.neutral ? 'Neutral' : s <= Z.greed ? 'Greed' : 'Extreme greed';
@@ -154,6 +173,9 @@ function build(md) {
     const tk = A.taker ? readCsv(D(A.taker), ['time', 'volume', 'taker_buy']) : null;
     const tkMap = tk ? new Map(tk.time.map((t, i) => [t, tk.volume[i] > 0 ? tk.taker_buy[i] / tk.volume[i] : null])) : null;
     const tkBuy = tk ? new Map(tk.time.map((t, i) => [t, tk.taker_buy[i]])) : null;
+    const SE = CFG.sentiment || {}, sf = k => D(SE[k].file.replace('{SYM}', A.sym));
+    const depthM = SE.orderbook ? daySeries(sf('orderbook'), SE.orderbook.col) : null, whaleM = SE.whale ? daySeries(sf('whale'), SE.whale.col) : null;
+    const searchRaw = SE.search ? daySeries(sf('search'), SE.search.col) : null, searchM = searchRaw && dayMean(searchRaw, SE.search.mean_days);
     const res = {};
     for (const tf of ['1D', '1W']) {
       const P = CFG.tf[tf], W = CFG.weights;
@@ -164,8 +186,10 @@ function build(md) {
         if (S) { const al = alignTo(B.t, { t: S.t, v: S.c }, tf === '1D' ? 3 * DAY : 0); dom = al.map((x, i) => i >= P.impulse && x != null && al[i - P.impulse] != null ? x - al[i - P.impulse] : null); } }
       else { const BB = tf === '1D' ? btc1d : toWeek(btc1d), al = alignTo(B.t, { t: BB.t, v: BB.c }, 0);
         const r = B.c.map((x, i) => al[i] ? x / al[i] : null); dom = r.map((x, i) => i >= P.impulse && x != null && r[i - P.impulse] != null ? x / r[i - P.impulse] - 1 : null); }
-      const S = signals(B, P, { dom, taker }), n = B.c.length;
-      const score = B.c.map((_, i) => combine(S, W, i));
+      const al = tf === '1D' ? M => onDays(B.t, M, SE.carry_days || 0) : M => onWeeks(B.t, M, SE.week_min_days || 7);
+      const S = signals(B, P, { dom, taker, depth: al(depthM), whale: al(whaleM), search: al(tf === '1D' ? searchM : searchRaw) }), n = B.c.length;
+      // rounded to the 0.1 shown, so a stored score and its zone always agree (44.03 would be shown 44.0 but zoned Neutral)
+      const score = B.c.map((_, i) => { const v = combine(S, W, i); return v == null ? null : Math.round(v * 10) / 10; });
       const sm = ema(score.map(x => x), CFG.smooth);
       const i = n - 1, j = n - 2, used = KEYS.filter(k => S[k][i] != null), wsum = used.reduce((s, k) => s + W[k], 0);
       const sig = KEYS.map(k => ({ key: k, score: S[k][i] == null ? null : +S[k][i].toFixed(1), prev: S[k][j] == null ? null : +S[k][j].toFixed(1),
@@ -191,7 +215,7 @@ function build(md) {
   return out;
 }
 
-module.exports = { build, signals, combine, zone, pctRank, toWeek, extendDaily, KEYS, ZONES, CFG, ASSETS };
+module.exports = { build, signals, combine, zone, pctRank, toWeek, extendDaily, daySeries, onDays, onWeeks, dayMean, KEYS, ZONES, CFG, ASSETS, DAY };
 
 if (require.main === module) {
   // cfgi.json = every coin's latest reading (no history, so the tab opens fast); cfgi/<SYM>.json = that coin's history and
