@@ -885,5 +885,105 @@
   },
   "all_pairs": true,
   "min_days": 400
+ },
+ "gauges": {
+  "_about": "Market gauges Fear & Greed (CFGI method from build/cfgi.js, same 1D/1W settings and zones) and one market regime reading. build/gauges.js. Owner request 19 Dec 2026: 'i want 1 & 2 both, make sure u don't miss usdt.d+usdt.c'. invert = rising means fear (stablecoin dominance), so the score is 100 minus the raw one. BTC.D is shown raw: high = BTC leading. Data: Market-Data tv/CRYPTOCAP_<id>_1D.csv, days after it ends made from the closed 4H file.",
+  "list": [
+   {
+    "id": "TOTAL",
+    "label": "Total crypto market cap",
+    "kind": "cap",
+    "dom": true
+   },
+   {
+    "id": "TOTALES",
+    "label": "Total excl. stablecoins",
+    "kind": "cap",
+    "dom": true
+   },
+   {
+    "id": "TOTAL2ES",
+    "label": "Total excl. BTC and stables",
+    "kind": "cap",
+    "dom": true
+   },
+   {
+    "id": "TOTAL3ES",
+    "label": "Total excl. BTC, ETH and stables",
+    "kind": "cap",
+    "dom": true
+   },
+   {
+    "id": "OTHERS",
+    "label": "Alts outside the top 10",
+    "kind": "cap",
+    "dom": true
+   },
+   {
+    "id": "STABLE.C",
+    "label": "Stablecoin market cap",
+    "kind": "cap",
+    "dom": false,
+    "read": "rising = new money parked in stables, ready to buy"
+   },
+   {
+    "id": "BTC.D",
+    "label": "BTC dominance",
+    "kind": "dom",
+    "read": "high = BTC leading, alts lagging"
+   },
+   {
+    "id": "USDT.D",
+    "label": "USDT dominance",
+    "kind": "dom",
+    "invert": true
+   },
+   {
+    "id": "USDC.D",
+    "label": "USDC dominance",
+    "kind": "dom",
+    "invert": true
+   },
+   {
+    "id": "USDT.D+USDC.D",
+    "label": "USDT + USDC dominance",
+    "kind": "dom",
+    "invert": true,
+    "sum": [
+     "USDT.D",
+     "USDC.D"
+    ]
+   }
+  ],
+  "risk": [
+   "TOTALES",
+   "TOTAL2ES",
+   "TOTAL3ES",
+   "OTHERS",
+   "USDT.D+USDC.D"
+  ],
+  "risk_min": 4,
+  "alt": {
+   "_about": "Alts vs BTC axis = mean score of TOTAL2ES/BTC and TOTAL3ES/BTC (BTC's share without stablecoins; plain BTC.D falls whenever stablecoin dominance rises, which would read risk-off as alts leading). forward = alt series used in the backtest.",
+   "ratios": [
+    [
+     "TOTAL2ES",
+     "BTC"
+    ],
+    [
+     "TOTAL3ES",
+     "BTC"
+    ]
+   ],
+   "forward": "TOTAL3ES"
+  },
+  "on": 55,
+  "off": 45,
+  "market": "TOTALES",
+  "smooth": {
+   "_about": "EMA length on the Risk and Alts axes before the regime is named, to cut day-to-day flips (raw 1D flipped ~100 times a year). Round numbers, not fitted: 5/10/20 and 2/3/4 gave the same picture in the test.",
+   "1D": 10,
+   "1W": 2
+  }
  }
 }
