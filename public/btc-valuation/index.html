@@ -418,7 +418,9 @@ const cfgiFrame=(sym,title)=>`<iframe src="https://cfgi.io/widget/embed/?symbol=
 function renderFg(){return cfgiPanel()}
 function cfgiPanel(){const L=['MARKET','BTC',...ORDER.filter(x=>x!=='BTC')];
   return `<h2>Crypto Fear &amp; Greed (CFGI), all assets</h2><div class="small muted">CFGI's score for the whole crypto market, BTC and every coin on this board, in USD. It is built from volatility, volume, momentum, technicals, social, dominance, search trends, whales, order books and price. Shown as CFGI's free widgets, with their attribution kept; widgets load as you scroll. A coin CFGI does not cover shows their own notice in its box.</div>
-  <div class="cfgigrid">${L.map(s=>`<div class="xsec"><h3>${s==='MARKET'?'Whole crypto market':!COINS[s]?esc(s):`<a href="#${esc(s)}" data-go="${esc(s)}">${esc(s)}</a>`}</h3>${cfgiFrame(s,'CFGI '+(s==='MARKET'?'crypto market':s)+' Fear and Greed')}</div>`).join('')}</div>`}
+  <div style="margin:12px 0"><input id="cfgiq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search coins" autocomplete="off" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="cfgin" class="small muted"></span></div>
+  <div id="cfgiextra"></div>
+  <div class="cfgigrid">${L.map(s=>`<div class="xsec" data-cfgi="${esc(s==='MARKET'?'MARKET CRYPTO WHOLE':s)}"><h3>${s==='MARKET'?'Whole crypto market':!COINS[s]?esc(s):`<a href="#${esc(s)}" data-go="${esc(s)}">${esc(s)}</a>`}</h3>${cfgiFrame(s,'CFGI '+(s==='MARKET'?'crypto market':s)+' Fear and Greed')}</div>`).join('')}</div>`}
 /* Our own Alt F&G view (score, chart, per-coin table, backtests). Off the tab since 19 Dec 2026 at the user's request; fg.json is still built hourly, so this can come back with one line. */
 function renderFgFull(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed snapshot yet.</div>';const N=FG.now,C=FG.cut,M=FG.market||{},cmc=M.cmc,am=M.altme,BT=FG.backtest;
   const cz=cmc?mz(cmc.v):null,az=am?mz(am.v):null;
@@ -465,6 +467,11 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if
   const sb=e.target.closest('[data-sort]');if(sb){SORT=sb.getAttribute('data-sort');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const g=e.target.closest&&e.target.closest('.row[data-go]');if(g)g.click()}});
 window.addEventListener('hashchange',render);
+/* CFGI search: hides non-matching widgets in place (no re-render, so loaded widgets stay); a symbol not on the board gets its own CFGI widget */
+document.addEventListener('input',e=>{if(!e.target||e.target.id!=='cfgiq')return;const q=e.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');let n=0;
+  document.querySelectorAll('[data-cfgi]').forEach(d=>{const ok=!q||d.getAttribute('data-cfgi').split(' ').some(w=>w.startsWith(q));d.style.display=ok?'':'none';if(ok)n++});
+  const x=$('cfgiextra');x.innerHTML=q&&!n&&q.length>=2?`<div class="xsec"><h3>${esc(q)} <small>(not on this board)</small></h3>${cfgiFrame(q,'CFGI '+q+' Fear and Greed')}</div>`:'';
+  $('cfgin').textContent=q?(n?n+' match'+(n>1?'es':''):'Not on the board; showing CFGI for '+q+' if they cover it'):''});
 document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
 (async function(){await Promise.all([load(),loadSma(),loadFg()]);render()})();
