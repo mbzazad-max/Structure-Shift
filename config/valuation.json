@@ -677,6 +677,92 @@
       -6.0
      ]
     ]
+   },
+   "usd_backtest": {
+    "_about": "19 Dec 2026: the BTC-side signals and zones split by the coin's own USD gap from its 200-day average (sigma, same method). Next 90D median; 'vs BTC' = coin vs BTC, 'USD' = coin in dollars.",
+    "cols": [
+     "case",
+     "n_before",
+     "btc_before",
+     "usd_before",
+     "n_since",
+     "btc_since",
+     "usd_since"
+    ],
+    "rows": [
+     [
+      "All days",
+      23473,
+      -7.2,
+      0.5,
+      26962,
+      -8.9,
+      -7.9
+     ],
+     [
+      "Sell signal, USD also stretched up (>= 1 sigma)",
+      17,
+      -13.7,
+      35.9,
+      20,
+      -19.0,
+      -22.0
+     ],
+     [
+      "Sell signal, USD neutral",
+      14,
+      -7.7,
+      30.3,
+      5,
+      20.8,
+      3.5
+     ],
+     [
+      "Buy signal, USD also stretched down (<= -1 sigma)",
+      7,
+      13.6,
+      28.8,
+      18,
+      -0.3,
+      25.6
+     ],
+     [
+      "Buy signal, USD neutral",
+      26,
+      -6.7,
+      -12.8,
+      43,
+      -5.1,
+      0.4
+     ],
+     [
+      "Buy signal, 60%+ below USD high",
+      27,
+      -6.7,
+      -6.9,
+      52,
+      -1.5,
+      15.8
+     ],
+     [
+      "Zone: cheap vs BTC and in USD (no turn needed)",
+      993,
+      7.0,
+      -1.2,
+      2727,
+      -3.1,
+      7.7
+     ],
+     [
+      "Zone: expensive vs BTC and in USD",
+      1870,
+      -4.4,
+      7.3,
+      1960,
+      -21.6,
+      -24.3
+     ]
+    ]
    }
   }
  }
