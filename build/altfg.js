@@ -71,6 +71,16 @@ function dirs(B, tf) {
   }
   return out;
 }
+// Wilder RSI and ATR on BTC/coin daily candles (info tags on the per-coin table; tested 19 Dec 2026, not in the score)
+function rsi(c, n) { const o = new Array(c.length).fill(null); let g = 0, l = 0;
+  for (let i = 1; i < c.length; i++) { const d = c[i] - c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; o[i] = 100 - 100 / (1 + g / (l || 1e-12)); } }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; o[i] = 100 - 100 / (1 + g / (l || 1e-12)); } }
+  return o; }
+function atrSeries(B, n) { const o = new Array(B.c.length).fill(null); let a = 0;
+  for (let i = 1; i < B.c.length; i++) { const tr = Math.max(B.h[i] - B.l[i], Math.abs(B.h[i] - B.c[i - 1]), Math.abs(B.l[i] - B.c[i - 1]));
+    if (i < n) { a += tr; continue; } a = i === n ? (a + tr) / n : (a * (n - 1) + tr) / n; o[i] = a; }
+  return o; }
 // value of a per-bar series at day close T: last bar whose close (t + period) <= T
 function atClose(t, per, vals, T, k0) { let k = k0; while (k + 1 < t.length && t[k + 1] + per <= T) k++; return k; }
 
@@ -94,6 +104,7 @@ function history(md, opts) {
   const rows = days.map(T => ({ T, p: {} }));
   for (const sym in pairs) {
     const { RD, D } = pairs[sym], k = {}; for (const tf in D) k[tf] = -1;
+    const RSI = rsi(RD.c, 7), ATR = atrSeries(RD, 14);
     let j = -1, sum = 0; const C = RD.c, win = [];
     rows.forEach(row => {
       const T = row.T;
@@ -105,7 +116,7 @@ function history(md, opts) {
       if (!w) return;
       row.p[sym] = { score: Math.round(s / w * 100), below50: win.length === 50 ? C[j] < sum / 50 : null,
         d50: win.length === 50 ? (C[j] / (sum / 50) - 1) * 100 : null,     // BTC/coin % above (+) or below (-) its 50D SMA
-        chg7: j >= 7 ? (C[j - 7] / C[j] - 1) * 100 : null, r: C[j] };   // chg7 = coin/BTC % change over 7 days (+ = coin beat BTC)
+        chg7: j >= 7 ? (C[j - 7] / C[j] - 1) * 100 : null, r: C[j], rsi7: RSI[j], atr: ATR[j] };   // chg7 = coin/BTC % change over 7 days (+ = coin beat BTC)
     });
   }
   return { rows, pairs: Object.keys(pairs) };
@@ -128,19 +139,29 @@ function score(rows, cfg) {
   }
   return out;
 }
-// Per coin (owner, 19 Dec 2026: "i also wanted f & g of each coins"): coin score = cw.valuation x (100 - that pair's valuation score)/2
-// + cw.stretch x Stretch, where Stretch = how far the coin is above its 50-day average against BTC (BTC/coin below its 50D SMA),
-// ranked 0-100 against that pair's own trailing 2 years (no look-ahead; under 180 days of history = short, min 50). Returns, per pair, the daily series.
+// Per coin (owner, 19 Dec 2026): "find an average value using SMA; how far price drifts from it; then say expensive/greed or cheap/fear".
+// Fair value = the 200-day average of BTC/coin (geometric: mean of log closes). Gap = log(BTC/coin / average), measured in sigmas
+// (sigma = RMS of the pair's own gap over the trailing 730 days, min 180, no look-ahead). BTC/coin below its average = coin above
+// its fair value vs BTC = greed. Score = 50 - 50 x sigma / 3, clamped 0-100 (-1 sigma = 67 Greed, -2 = 83 Extreme greed).
+// Backtest (config altfg.coin.backtest): the gap alone is no timing signal (stretched coins often stay stretched); the edge is the
+// turn: gap past 1.5 sigma within the last 15 days AND the BTC/coin 1D structure flipping back toward the average.
 function coinSeries(rows, cfg) {
-  const A = cfg || CFG.altfg, cw = A.coin.w, past = {}, out = {};
-  for (const row of rows) for (const sym in row.p) {
-    const x = row.p[sym], P = past[sym] = past[sym] || []; if (x.d50 == null) continue;
-    const H = P.slice(-730), v = -x.d50; P.push(v); if (H.length < 50) continue;
-    const st = H.filter(a => a < v).length / H.length * 100, val = (100 - x.score) / 2;
-    (out[sym] = out[sym] || []).push({ T: row.T, val, stretch: st, d50: x.d50, chg7: x.chg7, short: H.length < 180, score: cw.valuation * val + cw.stretch * st });
+  const K = (cfg || CFG.altfg).coin, n = K.sma, seq = {}, out = {};
+  for (const row of rows) for (const sym in row.p) (seq[sym] = seq[sym] || []).push([row.T, row.p[sym].r, row.p[sym].rsi7, row.p[sym].atr]);
+  for (const sym in seq) {
+    const S = seq[sym], lr = S.map(x => Math.log(x[1])), dev = []; let sum = 0;
+    for (let i = 0; i < S.length; i++) {
+      sum += lr[i]; if (i >= n) sum -= lr[i - n]; if (i < n - 1) { dev.push(null); continue; }
+      const avg = sum / n, d = lr[i] - avg; dev.push(d);
+      const H = dev.slice(Math.max(0, i - K.zwin), i).filter(v => v != null); if (H.length < K.zmin_short) continue;
+      const sd = Math.sqrt(H.reduce((a, v) => a + v * v, 0) / H.length), z = d / sd;
+      (out[sym] = out[sym] || []).push({ T: S[i][0], r: S[i][1], rsi7: S[i][2], atr: S[i][3], fair: Math.exp(avg), gap: (Math.exp(d) - 1) * 100, z, short: H.length < K.zmin,
+        score: Math.max(0, Math.min(100, 50 - 50 * z / 3)) });
+    }
   }
   return out;
 }
+const coinZone = z => z <= -2 ? 'Extreme greed' : z <= -1 ? 'Greed' : z < 1 ? 'Neutral' : z < 2 ? 'Fear' : 'Extreme fear';
 const zone = (s, cut) => s <= cut.ef ? 'Extreme fear' : s <= cut.fear ? 'Fear' : s < cut.greed ? 'Neutral' : s < cut.eg ? 'Greed' : 'Extreme greed';
 
 function readFng(md) {
@@ -157,7 +178,7 @@ function readCmc(md) {
   return [...byDay.values()].sort((a, b) => a.t - b.t);
 }
 
-module.exports = { history, score, coinSeries, zone, dirs, ratio, readCsv, readFng, readCmc };
+module.exports = { history, score, coinSeries, coinZone, zone, dirs, ratio, readCsv, readFng, readCmc };
 
 if (require.main === module) {
   const MD = path.resolve(process.argv[2] || 'md'), A = CFG.altfg;
@@ -173,19 +194,28 @@ if (require.main === module) {
   now.zone = zone(now.score, A.cut);
   const hist = S.map(x => [x.T - DAY, x.score, x.val, x.breadth, x.speed, x.n, fng.has(x.T - DAY) ? fng.get(x.T - DAY) : null]);
   const lastPair = H.rows[H.rows.length - 1].p, top = Object.keys(lastPair).map(k => ({ sym: k, chg7: lastPair[k].chg7, below50: lastPair[k].below50 }));
-  // per coin: newest stretch from the last closed day, valuation from the live board (all 7 timeframes), score a week ago from history
-  const CS = coinSeries(H.rows, A), cw = A.coin.w, coins = [];
+  // per coin: gap from the 200-day average (last closed day); turn = live board 1D structure flipped toward the average
+  // (CHoCH within the last `turn.days` days) after the gap passed `turn.z` sigma in that window
+  const CS = coinSeries(H.rows, A), K = A.coin, btcNow = board.meta && board.meta.btc, coins = [];
   for (const sym of (board.meta && board.meta.order) || Object.keys(CS)) {
-    const L = CS[sym], c = board.coins && board.coins[sym]; if (!L || !L.length || !c || !c.val) continue;
-    const z = L[L.length - 1], wk = L.length > 7 ? L[L.length - 8] : null, val = (100 - c.val.score) / 2, sc = cw.valuation * val + cw.stretch * z.stretch;
-    coins.push({ sym, score: +sc.toFixed(1), zone: zone(sc, A.cut), val: +val.toFixed(1), stretch: +z.stretch.toFixed(1), d50: +(-z.d50).toFixed(1),
-      chg7: z.chg7 == null ? null : +z.chg7.toFixed(1), wk: wk ? +wk.score.toFixed(1) : null, verdict: c.val.verdict, short: z.short,
-      spark: L.slice(-90).map(q => Math.round(q.score)) });
+    const L = CS[sym], c = board.coins && board.coins[sym]; if (!L || !L.length || !c) continue;
+    const z = L[L.length - 1], wk = L.length > 7 ? L[L.length - 8] : null, W = L.slice(-K.turn.days - 1).map(q => q.z);
+    const d1 = c.tf && c.tf['1D'], ev = d1 && d1.last_event, fresh = ev && ev.kind === 'CHoCH' && (board.meta.built - ev.t) <= K.turn.days * 86400;
+    let turn = null;
+    if (fresh && d1.structure === 'Bullish' && Math.min(...W) <= -K.turn.z) turn = { side: 'sell', t: ev.t, text: 'Was stretched expensive, 1D turned back: coin starting to lose vs BTC' };
+    if (fresh && d1.structure === 'Bearish' && Math.max(...W) >= K.turn.z) turn = { side: 'buy', t: ev.t, text: 'Was stretched cheap, 1D turned back: coin starting to gain vs BTC' };
+    const R = L.slice(-K.turn.days - 1).map(q => q.rsi7).filter(v => v != null), wAtr = z.atr ? z.atr * Math.sqrt(7) : null;
+    const rsiTag = turn && turn.side === 'sell' ? Math.min(...R) < 30 : turn && turn.side === 'buy' ? Math.max(...R) > 70 : null;
+    coins.push({ sym, score: +z.score.toFixed(1), zone: coinZone(z.z), rsi7: z.rsi7 == null ? null : +z.rsi7.toFixed(1), rsi_confirms: rsiTag,
+      atr_gap: wAtr ? +((z.fair - z.r) / wAtr).toFixed(2) : null,   // + = coin above fair, in weekly ATRs of BTC/coin
+      z: +z.z.toFixed(2), gap: +(-z.gap).toFixed(1), fair: z.fair, now: c.price,
+      fair_usd: btcNow ? btcNow / z.fair : null, now_usd: btcNow && c.price ? btcNow / c.price : null, wk: wk ? +wk.score.toFixed(1) : null,
+      short: z.short, d1: d1 ? d1.structure : null, turn, spark: L.slice(-90).map(q => Math.round(q.score)) });
   }
   const cmcLast = cmc[cmc.length - 1] || null, fLast = [...fng.entries()].pop();
   const doc = { about: 'Alt Fear & Greed vs BTC, 0-100 (low = alts cheap vs BTC, high = alts expensive vs BTC). See build/altfg.js.',
     weights: A.w, cut: A.cut, backtest: A.backtest, now, market: { cmc: cmcLast, cmc_hist: cmc.map(x => [x.t, x.v]), altme: fLast ? { t: fLast[0], v: fLast[1] } : null },
-    pairs: top, coins, coin_w: cw, coin_backtest: A.coin.backtest, cols: ['day', 'score', 'valuation', 'breadth', 'speed', 'pairs', 'altme_fng'], hist };
+    pairs: top, coins, coin_cfg: { sma: A.coin.sma, turn: A.coin.turn }, coin_backtest: A.coin.backtest, coin_extras: A.coin.extras, cols: ['day', 'score', 'valuation', 'breadth', 'speed', 'pairs', 'altme_fng'], hist };
   const prev = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
   const body = JSON.stringify(doc);
   if (prev === body) { console.log('Alt F&G: unchanged.'); process.exit(0); }

@@ -19,8 +19,8 @@ if (!(G.now.score >= 0 && G.now.score <= 100) || G.now.zone !== A.zone(G.now.sco
 let prev = 0; for (const h of G.hist) { if (h[0] <= prev) bad('history not oldest first at ' + h[0]); prev = h[0];
   for (const k of [1, 2, 3, 4]) if (!(h[k] >= 0 && h[k] <= 100)) { bad('history part out of 0-100 at ' + h[0]); break; } }
 if (G.hist.length < 365) bad('history shorter than a year');
-for (const c of G.coins || []) { const want = F.coin.w.valuation * c.val + F.coin.w.stretch * c.stretch;
-  if (!(c.score >= 0 && c.score <= 100) || Math.abs(c.score - want) > 0.11 || c.zone !== A.zone(want, F.cut)) bad(c.sym + ': per-coin score/zone wrong'); }
+for (const c of G.coins || []) { const want = Math.max(0, Math.min(100, 50 - 50 * c.z / 3));
+  if (!(c.score >= 0 && c.score <= 100) || Math.abs(c.score - want) > 0.2 || c.zone !== A.coinZone(c.z) || !(c.fair > 0)) bad(c.sym + ': per-coin score/zone/fair value wrong'); }
 if (!G.coins || G.coins.length < CFG.pairs.length - 3) bad('per-coin scores missing for more than 3 pairs');
 console.log(fail ? fail + ' check(s) failed' : `Alt F&G OK: ${n} structure walks match the engine, ${G.hist.length} days, now ${G.now.score} ${G.now.zone}.`);
 process.exit(fail ? 1 : 0);
