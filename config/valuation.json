@@ -791,7 +791,7 @@
   }
  },
  "cfgi": {
-  "_about": "CFGI-style Fear & Greed for BTC, ETH, SOL, BNB on 1D and 1W (owner request 19 Dec 2026; spec claude/fearGreed/fear-greed-index-spec.md in the Trading project, timeframes changed to 1D and 1W). build/cfgi.js. Weights = cfgi.io's published weights, not fitted. Signals without free data are empty slots and their weight is shared out over the rest.",
+  "_about": "CFGI-style Fear & Greed for BTC, ETH, SOL, BNB and (all_pairs) every other BTC Valuation coin on 1D and 1W (owner request 19 Dec 2026; spec claude/fearGreed/fear-greed-index-spec.md in the Trading project, timeframes changed to 1D and 1W). build/cfgi.js. Weights = cfgi.io's published weights, not fitted. Signals without free data are empty slots and their weight is shared out over the rest.",
   "assets": [
    {
     "sym": "BTC",
@@ -882,6 +882,8 @@
    "search": "No free history (Google Trends has no official API)",
    "social": "No free history (Reddit/X/LunarCrush are paid or closed)",
    "whale": "No usable history yet (Market-Data has about 2 months of BTC whale tiers)"
-  }
+  },
+  "all_pairs": true,
+  "min_days": 400
  }
 }
