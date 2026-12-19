@@ -24,13 +24,13 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   (tests/altfg.js checks it against ms.js), shown next to CoinMarketCap and alternative.me Fear & Greed from Market-Data `data/history/`.
   Weights, cut-offs and the backtest summary live in config/valuation.json `altfg`; output `public/btc-valuation/fg.json`.
   Per coin (19 Dec 2026): 60% that pair's valuation + 40% Stretch (coin above its 50D vs BTC, ranked vs its own last 2 years), `altfg.coin`.
-- **Our CFGI-style Fear & Greed** (19 Dec 2026, top of the `#altfg` tab, above the CFGI widgets): `build/cfgi.js` scores BTC, ETH, SOL
-  and BNB 0-100 on **1D and 1W** with cfgi.io's ten signals and published weights (Price 30, Impulse 30, eight others 5 each), each signal
+- **Our CFGI-style Fear & Greed** (19 Dec 2026, top of the `#altfg` tab, above the CFGI widgets): `build/cfgi.js` scores BTC, ETH, SOL,
+  BNB and (same day, `cfgi.all_pairs`) every other board coin with 400+ days of candles, 0-100 on **1D and 1W** (1W once a coin has ~3 years) with cfgi.io's ten signals and published weights (Price 30, Impulse 30, eight others 5 each), each signal
   ranked against the coin's own history (1D 365 days, 1W 208 weeks; no look-ahead). Data from Market-Data only: Binance 1D candles
   (1W = complete Monday weeks), CRYPTOCAP:BTC.D for BTC dominance, coin/BTC for alt dominance, Binance taker-buy share
   (`whale/taker_1d.csv`, BTC and ETH) standing in for the order book. Search, Social and Whale have no free history: empty slots,
   weight shared out over the rest. Forward returns by zone are recomputed every build. Settings `config/valuation.json` `cfgi`;
-  output `public/btc-valuation/cfgi.json` (loaded only when the tab opens); `tests/cfgi.js` checks no look-ahead and the output.
+  output `public/btc-valuation/cfgi.json` (latest readings, loaded when the tab opens) + `cfgi/<SYM>.json` (history and test, loaded when a coin is picked); `tests/cfgi.js` checks no look-ahead and the output.
 - Built in the same workflow run as the board, right after it; skips when its inputs are unchanged. Fake-out tags are not applied (studied on USDT pairs).
 
 ## How it runs

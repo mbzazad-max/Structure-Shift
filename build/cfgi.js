@@ -21,7 +21,12 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const CFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'valuation.json'), 'utf8')).cfgi;
+const VCFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'valuation.json'), 'utf8')), CFG = VCFG.cfgi;
+// Coins: the four with extra data (taker series) first, then every other BTC Valuation pair (owner, 19 Dec 2026:
+// "now can u build it for rest of the coins"), in board order. Each reads Market-Data <coin>_1D.csv.
+const ASSETS = (() => { const L = CFG.assets.map(a => Object.assign({ coin: 'binance/' + a.sym + 'USDT' }, a)), have = new Set(L.map(a => a.sym));
+  if (CFG.all_pairs) for (const p of VCFG.pairs) if (!have.has(p.sym)) { L.push({ sym: p.sym, coin: p.coin }); have.add(p.sym); }
+  return L; })();
 const DAY = 86400, WEEK = 7 * DAY, MON = 4 * DAY;   // 1970-01-05 was a Monday: weeks start Monday 00:00 UTC
 
 function readCsv(file, cols) {
@@ -142,9 +147,10 @@ function build(md) {
   const btcd = extendDaily(candles(D('tv/CRYPTOCAP_BTC.D_1D.csv')), candles(D('tv/CRYPTOCAP_BTC.D_4H.csv')));
   const btc1d = candles(D('binance/BTCUSDT_1D.csv'));
   const altme = readCsv(D('history/altme_fng.csv'), ['timestamp', 'value']);
-  const out = { assets: {} };
-  for (const A of CFG.assets) {
-    const B1 = candles(D(`binance/${A.sym}USDT_1D.csv`)); if (!B1 || B1.c.length < 400) continue;
+  const out = { assets: {}, short: [] };
+  for (const A of ASSETS) {
+    const B1 = candles(D(A.coin + '_1D.csv'));
+    if (!B1 || B1.c.length < CFG.min_days) { out.short.push({ sym: A.sym, days: B1 ? B1.c.length : 0 }); continue; }
     const tk = A.taker ? readCsv(D(A.taker), ['time', 'volume', 'taker_buy']) : null;
     const tkMap = tk ? new Map(tk.time.map((t, i) => [t, tk.volume[i] > 0 ? tk.taker_buy[i] / tk.volume[i] : null])) : null;
     const tkBuy = tk ? new Map(tk.time.map((t, i) => [t, tk.taker_buy[i]])) : null;
@@ -165,7 +171,7 @@ function build(md) {
       const sig = KEYS.map(k => ({ key: k, score: S[k][i] == null ? null : +S[k][i].toFixed(1), prev: S[k][j] == null ? null : +S[k][j].toFixed(1),
         weight: W[k], used: S[k][i] != null ? +(W[k] / wsum).toFixed(4) : 0 }));
       const H = [], first = score.findIndex(x => x != null);
-      for (let k = Math.max(0, first); k < n; k++) H.push([B.t[k], score[k] == null ? null : +score[k].toFixed(1), +B.c[k].toPrecision(6)]);
+      if (first >= 0) for (let k = first; k < n; k++) H.push([B.t[k], score[k] == null ? null : +score[k].toFixed(1), +B.c[k].toPrecision(6)]);
       // zone streak: bars in the current zone
       const zNow = zone(score[i], CFG.zones); let streak = 0; for (let k = i; k >= 0 && zone(score[k], CFG.zones) === zNow; k--) streak++;
       res[tf] = { t: B.t[i], close: B.c[i], score: score[i] == null ? null : +score[i].toFixed(1), smooth: sm[i] == null ? null : +sm[i].toFixed(1),
@@ -185,16 +191,35 @@ function build(md) {
   return out;
 }
 
-module.exports = { build, signals, combine, zone, pctRank, toWeek, extendDaily, KEYS, ZONES, CFG };
+module.exports = { build, signals, combine, zone, pctRank, toWeek, extendDaily, KEYS, ZONES, CFG, ASSETS };
 
 if (require.main === module) {
-  const MD = path.resolve(process.argv[2] || 'md'), OUT = path.join(ROOT, 'public', 'btc-valuation', 'cfgi.json');
+  // cfgi.json = every coin's latest reading (no history, so the tab opens fast); cfgi/<SYM>.json = that coin's history and
+  // backtest, loaded when the coin is picked. A file is only rewritten when it changed.
+  const MD = path.resolve(process.argv[2] || 'md'), DIR = path.join(ROOT, 'public', 'btc-valuation'), OUT = path.join(DIR, 'cfgi.json'), SUB = path.join(DIR, 'cfgi');
   const R = build(MD);
   if (!Object.keys(R.assets).length) { console.error('::warning::CFGI-style F&G: no asset could be built; last good cfgi.json kept.'); process.exit(0); }
-  const doc = { about: 'CFGI-style Fear & Greed, 0-100 per asset on 1D and 1W (low = fear, high = greed). See build/cfgi.js.',
-    weights: CFG.weights, zones: CFG.zones, tf: CFG.tf, labels: CFG.labels, sources: CFG.sources, built_from: 'Market-Data closed candles', assets: R.assets };
-  const body = JSON.stringify(doc), prev = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
-  if (prev === body) { console.log('CFGI-style F&G: unchanged.'); process.exit(0); }
-  fs.writeFileSync(OUT, body);
-  console.log('CFGI-style F&G: ' + Object.entries(R.assets).map(([s, x]) => `${s} 1D ${x['1D'].score} ${x['1D'].zone} / 1W ${x['1W'].score} ${x['1W'].zone}`).join('; '));
+  const put = (f, o) => { const b = JSON.stringify(o); if (fs.existsSync(f) && fs.readFileSync(f, 'utf8') === b) return 0; fs.writeFileSync(f, b); return 1; };
+  fs.mkdirSync(SUB, { recursive: true });
+  let changed = 0; const summary = {};
+  for (const [sym, x] of Object.entries(R.assets)) {
+    const det = {}, sm = {};
+    for (const tf of ['1D', '1W']) { const r = x[tf]; det[tf] = { hist: r.hist, backtest: r.backtest };
+      sm[tf] = Object.assign({}, r); delete sm[tf].hist; delete sm[tf].backtest;
+      sm[tf].spark = r.hist.slice(tf === '1D' ? -90 : -52).map(h => h[1] == null ? null : Math.round(h[1])); }
+    changed += put(path.join(SUB, sym + '.json'), det); summary[sym] = sm;
+  }
+  // across coins: in how many did Extreme fear / Extreme greed beat that coin's average next return (longest horizon)
+  const cross = {}; for (const tf of ['1D', '1W']) { let n = 0, ef = 0, eg = 0;
+    for (const x of Object.values(R.assets)) { const B = x[tf].backtest, k = 2 + 2 * (B.h.length - 1), all = B.rows[5][k];
+      if (all == null || B.rows[0][k] == null || B.rows[4][k] == null) continue; n++; if (B.rows[0][k] > all) ef++; if (B.rows[4][k] > all) eg++; }
+    cross[tf] = { coins: n, ef_better: ef, eg_better: eg, h: CFG.tf[tf].horizons[CFG.tf[tf].horizons.length - 1] }; }
+  const doc = { about: 'CFGI-style Fear & Greed, 0-100 per coin on 1D and 1W (low = fear, high = greed). See build/cfgi.js; history per coin in cfgi/<SYM>.json.',
+    weights: CFG.weights, zones: CFG.zones, tf: CFG.tf, labels: CFG.labels, sources: CFG.sources, majors: CFG.assets.map(a => a.sym), short: R.short, cross, min_days: CFG.min_days,
+    built_from: 'Market-Data closed candles', assets: summary };
+  changed += put(OUT, doc);
+  if (!changed) { console.log('CFGI-style F&G: unchanged.'); process.exit(0); }
+  const z = {}; for (const x of Object.values(summary)) { const k = x['1D'].zone || 'none'; z[k] = (z[k] || 0) + 1; }
+  console.log(`CFGI-style F&G: ${Object.keys(summary).length} coins (1D zones ${JSON.stringify(z)}); too short: ${R.short.map(x => x.sym).join(', ') || 'none'}. ` +
+    CFG.assets.map(a => `${a.sym} ${summary[a.sym]['1D'].score}/${summary[a.sym]['1W'].score}`).join(', '));
 }
