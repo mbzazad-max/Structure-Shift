@@ -2,7 +2,7 @@
    Cloudflare Access sits in front of everything, so only the owner reaches any of it.
    POST /api/refresh -> starts the GitHub build workflow (unless one is already queued or running)
    GET  /api/status  -> state of the latest build run
-   /btc-valuation/   -> the BTC Valuation board (public/btc-valuation/, built by build/valuation.js); it shares the board's
+   /btc-valuation/   -> the Fear & Greed board (home site /fear-greed/; was BTC Valuation) (public/btc-valuation/, built by build/valuation.js); it shares the board's
                         engine and Refresh script, so /btc-valuation/ms.js and /btc-valuation/cloud.js are served from the root.
    Secret GITHUB_TOKEN: fine-grained token with Actions read/write on the structure-shift repo. */
 const WF = 'build.yml';

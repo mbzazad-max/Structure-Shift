@@ -6,8 +6,8 @@ and strong support / resistance clusters (fib + FVG + swings + structure + EMA, 
 
 Live (owner login): https://dashboards.mbzazad.workers.dev/structure-shift/
 
-## BTC Valuation board (added 18 Dec 2026)
-`/btc-valuation/` on the home site (also `/structure-shift/btc-valuation/`): the same engine on **BTC/coin** pairs for the 35 coins
+## Fear & Greed board (added 18 Dec 2026 as BTC Valuation; renamed 20 Dec 2026)
+`/fear-greed/` on the home site (the old `/btc-valuation/` address redirects there; also `/structure-shift/btc-valuation/`). Its files keep the `btc-valuation` folder name inside this repo and Worker, so builds and tests are unchanged: the same engine on **BTC/coin** pairs for the 35 coins
 (how many coins one BTC buys, e.g. BTC/BNB 103). Bullish BTC/coin structure = the coin is getting cheaper against BTC (buy the coin);
 bearish = pricier (sell it back to BTC). A score from -100 to +100 weighs each timeframe's structure (1H 0.5 … 1W 2) into
 Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.

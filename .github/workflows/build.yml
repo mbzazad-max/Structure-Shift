@@ -1,5 +1,5 @@
 name: Build and deploy Structure Shift
-# Rebuilds the board (and the BTC Valuation board at /btc-valuation/) from Market-Data's closed candles and deploys it to Cloudflare.
+# Rebuilds the board (and the Fear & Greed board, home site /fear-greed/, files in public/btc-valuation/) from Market-Data's closed candles and deploys it to Cloudflare.
 # Market-Data starts this workflow after every import that changes a series the board uses
 # (Binance every 4 hours, TradingView once a day); the Refresh button and a daily safety run start it too.
 on:
