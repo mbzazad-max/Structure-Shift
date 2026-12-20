@@ -31,6 +31,12 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   (`whale/taker_1d.csv`, BTC and ETH) standing in for the order book. Search, Social and Whale have no free history: empty slots,
   weight shared out over the rest. Forward returns by zone are recomputed every build. Settings `config/valuation.json` `cfgi`;
   output `public/btc-valuation/cfgi.json` (latest readings, loaded when the tab opens) + `cfgi/<SYM>.json` (history and test, loaded when a coin is picked); `tests/cfgi.js` checks no look-ahead and the output.
+- **Fear & Greed email** (20 Dec 2026, owner: "email when greed goes to above 70"): `build/fgalert.js` runs after build/cfgi.js and emails
+  when BTC's score closes above 70 on **1D or 1W** (closed candles only). One email per run: it re-arms once the score closes at or below 65,
+  so a wobble around 70 does not repeat it (BTC since 2018: about 5 daily and 1.5 weekly emails a year). Each email has that signal's past record
+  (BTC move 30 / 90 days or 4 / 13 weeks later). The workflow opens a GitHub issue mentioning @mbzazad-max (GitHub emails it), like the structure
+  flip alerts. Settings `config/valuation.json` `cfgi.alert`; state `history/fg_alerts.json` (only bars newer than the last check, so rebuilds never repeat);
+  `tests/fgalert.js` replays the history bar by bar.
 - Built in the same workflow run as the board, right after it; skips when its inputs are unchanged. Fake-out tags are not applied (studied on USDT pairs).
 
 ## How it runs
