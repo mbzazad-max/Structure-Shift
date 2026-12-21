@@ -904,18 +904,57 @@
    "week_min_days": 5
   },
   "alert": {
-   "_about": "Email when our Fear & Greed score closes above `above` (owner request 20 Dec 2026: BTC on 1D and 1W, greed above 70). One email per run: after an email the alert re-arms only once the score closes at or below `rearm`, so a wobble around 70 does not send a stream of emails. build/fgalert.js; state in history/fg_alerts.json; the workflow opens a GitHub issue mentioning the owner, which GitHub emails.",
-   "assets": [
-    "BTC"
-   ],
-   "tfs": [
-    "1D",
-    "1W"
-   ],
-   "above": 70,
-   "rearm": 65,
+   "_about": "Fear & Greed emails, build/fgalert.js (state history/fg_alerts.json; the workflow opens a GitHub issue mentioning the owner, which GitHub emails). Each rule: when a closed bar's score crosses `level` (side above / below) while armed, one email; it re-arms only once a closed bar is back past `rearm`, so a wobble around the level does not send a stream of emails. Owner requests: 20 Dec 2026 BTC 1D and 1W above 70; 21 Dec 2026 USDT.D and USDT.D+USDC.D 1D and 1W into the greed zone (above 75) and the fear zone (below 25). Gauge scores are the inverted ones the board shows (greed = stablecoin dominance falling).",
    "mention": "mbzazad-max",
-   "board": "https://dashboards.mbzazad.workers.dev/fear-greed/#altfg"
+   "rules": [
+    {
+     "src": "cfgi",
+     "ids": [
+      "BTC"
+     ],
+     "tfs": [
+      "1D",
+      "1W"
+     ],
+     "side": "above",
+     "level": 70,
+     "rearm": 65,
+     "name": "above 70",
+     "board": "https://dashboards.mbzazad.workers.dev/fear-greed/#altfg"
+    },
+    {
+     "src": "gauges",
+     "ids": [
+      "USDT.D",
+      "USDT.D+USDC.D"
+     ],
+     "tfs": [
+      "1D",
+      "1W"
+     ],
+     "side": "above",
+     "level": 75,
+     "rearm": 70,
+     "name": "greed zone",
+     "board": "https://dashboards.mbzazad.workers.dev/fear-greed/#gauges"
+    },
+    {
+     "src": "gauges",
+     "ids": [
+      "USDT.D",
+      "USDT.D+USDC.D"
+     ],
+     "tfs": [
+      "1D",
+      "1W"
+     ],
+     "side": "below",
+     "level": 25,
+     "rearm": 30,
+     "name": "fear zone",
+     "board": "https://dashboards.mbzazad.workers.dev/fear-greed/#gauges"
+    }
+   ]
   }
  },
  "gauges": {

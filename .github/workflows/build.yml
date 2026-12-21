@@ -64,14 +64,14 @@ jobs:
         run: node build/cfgi.js md
       - name: CFGI-style Fear & Greed test
         run: node tests/cfgi.js md
-      - name: Fear & Greed email check (BTC 1D and 1W closing above 70; state in history/fg_alerts.json)
-        run: node build/fgalert.js
-      - name: Fear & Greed alert test
-        run: node tests/fgalert.js
       - name: Build the market gauges Fear & Greed and regime (TOTAL, TOTALES, TOTAL2ES, TOTAL3ES, OTHERS, STABLE.C, BTC.D, USDT.D, USDC.D, USDT.D+USDC.D)
         run: node build/gauges.js md
       - name: Market gauges test
         run: node tests/gauges.js md
+      - name: Fear & Greed email check (BTC above 70; USDT.D and USDT.D+USDC.D greed above 75 / fear below 25; 1D and 1W; state in history/fg_alerts.json)
+        run: node build/fgalert.js
+      - name: Fear & Greed alert test
+        run: node tests/fgalert.js
       - name: Save the new board (one commit)
         run: |
           git config user.name "github-actions[bot]"
@@ -89,7 +89,7 @@ jobs:
         run: |
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$(node -p "require('./alerts.json').title")" --body "$(node -p "require('./alerts.json').body")" \
             || echo "::warning::Could not open the alert issue."
-      - name: Email Fear & Greed above 70 (one GitHub issue per alert, mentioning the owner; GitHub sends the email)
+      - name: Email Fear & Greed alerts (one GitHub issue per alert, mentioning the owner; GitHub sends the email)
         if: hashFiles('fg_alerts.json') != ''
         env:
           GH_TOKEN: ${{ github.token }}
