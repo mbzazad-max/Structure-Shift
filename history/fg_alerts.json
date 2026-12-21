@@ -7,6 +7,38 @@
   "BTC|1W": {
    "t": 1797206400,
    "armed": true
+  },
+  "gauges:USDT.D|1D|above75": {
+   "t": 1797724800,
+   "armed": true
+  },
+  "gauges:USDT.D|1W|above75": {
+   "t": 1797206400,
+   "armed": true
+  },
+  "gauges:USDT.D+USDC.D|1D|above75": {
+   "t": 1797724800,
+   "armed": true
+  },
+  "gauges:USDT.D+USDC.D|1W|above75": {
+   "t": 1797206400,
+   "armed": true
+  },
+  "gauges:USDT.D|1D|below25": {
+   "t": 1797724800,
+   "armed": true
+  },
+  "gauges:USDT.D|1W|below25": {
+   "t": 1797206400,
+   "armed": false
+  },
+  "gauges:USDT.D+USDC.D|1D|below25": {
+   "t": 1797724800,
+   "armed": true
+  },
+  "gauges:USDT.D+USDC.D|1W|below25": {
+   "t": 1797206400,
+   "armed": false
   }
  },
  "log": []
