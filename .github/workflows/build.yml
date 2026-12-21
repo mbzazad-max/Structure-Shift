@@ -64,6 +64,10 @@ jobs:
         run: node build/cfgi.js md
       - name: CFGI-style Fear & Greed test
         run: node tests/cfgi.js md
+      - name: Fear & Greed email check (BTC 1D and 1W closing above 70; state in history/fg_alerts.json)
+        run: node build/fgalert.js
+      - name: Fear & Greed alert test
+        run: node tests/fgalert.js
       - name: Build the market gauges Fear & Greed and regime (TOTAL, TOTALES, TOTAL2ES, TOTAL3ES, OTHERS, STABLE.C, BTC.D, USDT.D, USDC.D, USDT.D+USDC.D)
         run: node build/gauges.js md
       - name: Market gauges test
@@ -73,6 +77,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json public/btc-valuation/cfgi.json public/btc-valuation/cfgi public/btc-valuation/gauges.json public/btc-valuation/gauges
+          [ -f history/fg_alerts.json ] && git add history/fg_alerts.json
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git commit -q -m "Board build $(node -p "require('./public/freshness.json').generated")"
           for i in 1 2 3 4 5; do git push -q origin HEAD:main && exit 0; git pull -q --rebase -X theirs origin main || { echo '::warning::Rebase failed, retrying'; git rebase --abort 2>/dev/null; }; sleep $((i*2)); done
@@ -84,6 +89,17 @@ jobs:
         run: |
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$(node -p "require('./alerts.json').title")" --body "$(node -p "require('./alerts.json').body")" \
             || echo "::warning::Could not open the alert issue."
+      - name: Email Fear & Greed above 70 (one GitHub issue per alert, mentioning the owner; GitHub sends the email)
+        if: hashFiles('fg_alerts.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(node -p "require('./fg_alerts.json').length"); i=0
+          while [ $i -lt $n ]; do
+            node -e "const a = require('./fg_alerts.json')[$i]; require('fs').writeFileSync('/tmp/fg.title', a.title); require('fs').writeFileSync('/tmp/fg.md', a.body)"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$(cat /tmp/fg.title)" --body-file /tmp/fg.md || echo "::warning::Could not open the alert issue: $(cat /tmp/fg.title)"
+            i=$((i+1))
+          done
       - name: Deploy to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

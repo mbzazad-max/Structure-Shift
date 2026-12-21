@@ -902,6 +902,20 @@
    },
    "carry_days": 2,
    "week_min_days": 5
+  },
+  "alert": {
+   "_about": "Email when our Fear & Greed score closes above `above` (owner request 20 Dec 2026: BTC on 1D and 1W, greed above 70). One email per run: after an email the alert re-arms only once the score closes at or below `rearm`, so a wobble around 70 does not send a stream of emails. build/fgalert.js; state in history/fg_alerts.json; the workflow opens a GitHub issue mentioning the owner, which GitHub emails.",
+   "assets": [
+    "BTC"
+   ],
+   "tfs": [
+    "1D",
+    "1W"
+   ],
+   "above": 70,
+   "rearm": 65,
+   "mention": "mbzazad-max",
+   "board": "https://dashboards.mbzazad.workers.dev/fear-greed/#altfg"
   }
  },
  "gauges": {
