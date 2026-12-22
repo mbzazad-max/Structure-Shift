@@ -38,7 +38,7 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   flip alerts. Settings `config/valuation.json` `cfgi.alert`; state `history/fg_alerts.json` (only bars newer than the last check, so rebuilds never repeat);
   `tests/fgalert.js` replays the history bar by bar.
 - **Market gauges graphs** (22 Dec 2026, `#gauges`): one graph per gauge, same design as the coin graph on `#altfg` (F&G line in zone colours,
-  level on the right axis, dashed RSI(7) with 30 / 70 lines, 1D / 1W, 1Y or one calendar year at a time, Full screen). RSI(7) is worked out in the page from the
+  level on the right axis, dashed RSI(7) with 30 / 70 lines, 1D / 1W, a drop-down for 1Y or one calendar year, Full screen). RSI(7) is worked out in the page from the
   level in `gauges/<ID>.json` and is not inverted, so on USDT.D, USDC.D and USDT.D+USDC.D a high RSI goes with fear.
 - **Market now, in words** (22 Dec 2026, below Regime history): `ggNow()` in the page writes the read from `gauges.json` and the gauge histories, so it
   changes with every build. The Risk 25 / 75 test it quotes is `regime.<tf>.bt.level_rows` (all history) and `level_recent` (from 2022) from build/gauges.js.
