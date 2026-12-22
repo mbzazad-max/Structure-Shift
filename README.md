@@ -37,6 +37,9 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   (BTC move 30 / 90 days or 4 / 13 weeks later). The workflow opens a GitHub issue mentioning @mbzazad-max (GitHub emails it), like the structure
   flip alerts. Settings `config/valuation.json` `cfgi.alert`; state `history/fg_alerts.json` (only bars newer than the last check, so rebuilds never repeat);
   `tests/fgalert.js` replays the history bar by bar.
+- **Market gauges graphs** (22 Dec 2026, `#gauges`): one graph per gauge, same design as the coin graph on `#altfg` (F&G line in zone colours,
+  level on the right axis, dashed RSI(7) with 30 / 70 lines, 1D / 1W, 1Y / 3Y / All, Full screen). RSI(7) is worked out in the page from the
+  level in `gauges/<ID>.json` and is not inverted, so on USDT.D, USDC.D and USDT.D+USDC.D a high RSI goes with fear.
 - **Stablecoin dominance emails** (21 Dec 2026, owner: "alert for usdt.d & (usdt.d+usdc.d) for D/W when they reaches greed & fear zones"):
   the same script, rules in `cfgi.alert.rules`: USDT.D and USDT.D+USDC.D Market gauges scores on **1D and 1W**, one email when the score
   closes above 75 (greed zone, re-arms at 70) and one when it closes below 25 (fear zone, re-arms at 30). The scores are the board's inverted
