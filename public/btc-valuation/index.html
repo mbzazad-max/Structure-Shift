@@ -208,6 +208,7 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 .cfcard[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .chart.cfx{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;border-radius:0;border:0;overflow:auto;padding:max(12px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
 .chart.cfx>*{flex:none}
+.ggnow{columns:2 400px;column-gap:32px;font-size:15px;line-height:1.55}.ggnow p{break-inside:avoid;margin:0 0 12px}
 .cfrow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 </style>
 
@@ -599,6 +600,38 @@ function ggRegHist(){const Dd=GGD.REGIME;if(!Dd||Dd.err||!Dd[GGT])return '';cons
    ${[0,25,50,75,100].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v}</text>`).join('')}
    ${yrs.map(([ts,lb])=>`<text x="${X(ts)}" y="${Ht-6+0}" text-anchor="middle" font-size="11" fill="var(--muted)">${lb}</text>`).join('')}
    ${ln(2,'var(--acc)',1.6)}${ln(1,'var(--ink)',2)}${strip}</svg>${ggTurn(full)}</div>`}
+/* Plain-words market read below Regime history (owner, 22 Dec 2026). Every sentence is built from the current scores, so it changes with each build. */
+const GGSAY={'Alt season':'Money is moving into crypto and alts are leading BTC.','Risk-on':'Money is moving into crypto, with no clear leader between BTC and alts.','Risk-on, BTC-led':'Money is moving into crypto, and BTC is getting most of it.',
+  'Rotation into alts':'The market has no strong direction, but alts are doing better than BTC.','Neutral':'The market has no strong direction, and neither BTC nor alts lead.','Rotation into BTC':'The market has no strong direction, and BTC is doing better than alts.',
+  'Risk-off, alts holding up':'The market is cautious, but alts are holding up better than BTC.','Risk-off':'The market is cautious, with no clear leader between BTC and alts.','Risk-off, flight to BTC':'The market is cautious, and what money stays in crypto prefers BTC over alts.'};
+function ggNow(){const W=GG.regime['1W'],D=GG.regime['1D'],RH=GGD.REGIME;if(!W||!D||!W.name||!D.name||!RH||RH.err||!RH['1W']||!RH['1D'])return '';
+  const n0=v=>v.toFixed(0),ago=(H,n,k)=>{const h=H[H.length-1-n];return h&&h[k]!=null?h[k]:null};
+  const chg=(v,p,txt)=>p==null?'':Math.abs(v-p)<4?`, about flat from ${n0(p)} (${txt})`:`, ${v>p?'up':'down'} from ${n0(p)} (${txt})`;
+  const lvl=(id,n)=>{const d=GGD[id];return d&&!d.err&&d['1D']&&d['1D'].hist.length>n?d['1D'].hist[d['1D'].hist.length-1-n][2]:null};
+  const mv=f=>{const a=f(0),b=f(28);return a&&b?(a/b-1)*100:null},btcCap=n=>{const a=lvl('TOTAL',n),b=lvl('BTC.D',n);return a&&b?a*b/100:null};
+  const mb=mv(btcCap),ma=mv(n=>lvl('TOTAL3ES',n)),s0=lvl('USDT.D+USDC.D',0),s1=lvl('USDT.D+USDC.D',28);
+  const w4=ago(RH['1W'],4,1),d7=ago(RH['1D'],7,1),dd=d7==null?0:D.risk-d7,same=W.risk_axis===D.risk_axis;
+  const short=Math.abs(dd)<4?'Little has changed in the last week.':dd>0?(W.risk<GG.on?'The mood has improved over the last week'+(D.risk<=GG.off?', but the daily reading is still on the risk-off side.':D.risk<GG.on?', and the daily reading is back to neutral.':', and the daily reading is already risk-on, ahead of the weekly.'):'The mood is still getting stronger.'):(W.risk>GG.off?'The mood has weakened over the last week'+(D.risk>=GG.on?', but the daily reading is still risk-on.':D.risk>GG.off?', and the daily reading is down to neutral.':', and the daily reading is already risk-off, ahead of the weekly.'):'The mood is still getting weaker.');
+  const lead=W.alts>=GG.on?`Alts lead (${n0(W.alts)} of 100 on the weekly).`:W.alts<=GG.off?`BTC leads (Alts vs BTC is ${n0(W.alts)} of 100 on the weekly).`:`Neither leads (Alts vs BTC is ${n0(W.alts)} of 100 on the weekly).`;
+  const moves=mb==null||ma==null?'':` Over the last 4 weeks BTC's market cap moved ${sg(mb)} and the alts' (TOTAL3ES) ${sg(ma)}.${W.alts>=GG.on&&W.risk<=GG.off?(ma<=0?' So alts are losing less than BTC, not booming.':' Alts beating BTC in a risk-off market is relative strength, not an alt season yet.'):''}`;
+  const st=s0==null||s1==null?'':`<p><b>Cash on the side.</b> USDT and USDC are ${s0.toFixed(2)}% of the whole crypto market, ${Math.abs(s0-s1)<0.15?'about the same as':s0>s1?'up from':'down from'} ${s1.toFixed(2)}% (4 weeks ago). ${Math.abs(s0-s1)<0.15?'Money is neither hiding nor coming back in a clear way.':s0>s1?'A rising share means coins lost value or money moved into stablecoins: caution.':'A falling share means money is going back into coins, or coins are gaining value: a better sign.'}</p>`;
+  const row=(R,k,lb)=>(R.bt[k]||[]).find(r=>r.label===lb),h=W.bt.h[W.bt.h.length-1],c=(r,k)=>r&&r.cols[k+h]?r.cols[k+h][0]:null;
+  const p=row(W,'rows',W.name),pa=row(W,'level_rows','All'),past=p&&c(p,'alt')!=null?`<p><b>After weeks like this in the past.</b> Over the next ${h} weeks the median result was ${sg(c(p,'btc'))} for BTC and ${sg(c(p,'alt'))} for alts, against ${sg(c(pa,'btc'))} and ${sg(c(pa,'alt'))} for all weeks. That is from ${p.n} weeks${p.n<50?', a small sample, so treat it as a hint':''}.</p>`:'';
+  const next=W.risk<=GG.off?`Weekly Risk closing above ${GG.off} would end risk-off, and ${GG.on} or more would be risk-on.`:W.risk>=GG.on?`Weekly Risk closing below ${GG.on} would end risk-on, and ${GG.off} or less would be risk-off.`:`Weekly Risk closing at ${GG.on} or more would be risk-on, and ${GG.off} or less would be risk-off.`;
+  /* the 25 / 75 idea on two periods, each with its own verdict */
+  const lt=(k,when)=>{const lo=row(W,k,'Risk 25 or below'),hi=row(W,k,'Risk 75 or above'),al=row(W,k,'All'),L=c(lo,'alt'),H2=c(hi,'alt'),A=c(al,'alt');if(L==null||H2==null||A==null)return null;
+    const v=L<A&&H2>A?'against':L>A&&H2<A?'for':'mixed';
+    return {v,t:`<b>${when}</b> ${v==='against'?'it did not work':v==='for'?'it did work':'the result is mixed'}: alts moved a median ${sg(L)} in the ${h} weeks after Risk at 25 or below (${lo.spells} separate times) and ${sg(H2)} after 75 or above (${hi.spells} times), against ${sg(A)} for all weeks.`}};
+  const l1=lt('level_rows','Since '+new Date(W.from*1000).getUTCFullYear()),l2=lt('level_recent','Since 2022');
+  const lv=!l1||!l2?'':`<p><b>Buy when Risk is below 25, sell above 75?</b> ${l1.v===l2.v?(l1.v==='for'?'The record supports it in both periods.':l1.v==='against'?'The record is against it in both periods.':'No clear answer in either period.'):'It depends on the period, so it is not proven.'} ${l1.t} ${l2.t} The numbers of separate times are small. Risk measures strength, so in a long run it can stay above 75, and in a long fall below 25.</p>`;
+  return `<div class="card" id="ggnow"><div class="top"><h2>What is happening in the market now</h2><span class="small muted">week closed ${dU(W.t+604799)} · day closed ${dU(D.t+86399)}</span></div>
+  <div style="font-size:15px;line-height:1.55"><p><b class="${ggRcls(W.name)}">${esc(GGSAY[W.name]||W.name)}</b> The weekly reading is "${esc(W.name)}", now in week ${W.streak} of this stretch. ${same?'The daily agrees on Risk.':`The daily is different: "${esc(D.name)}".`}</p>
+  </div><div class="ggnow">
+  <p><b>Risk.</b> Weekly Risk is ${n0(W.risk)} of 100${chg(W.risk,w4,'4 weeks ago')}. Daily Risk is ${n0(D.risk)}${chg(D.risk,d7,'a week ago')}. ${short}</p>
+  <p><b>BTC or alts.</b> ${lead}${moves}</p>
+  ${st}${past}
+  <p><b>What would change it.</b> ${next}</p>
+  ${lv}</div><div class="small muted">Written by the page from the closed-candle scores above and updated with every build. It describes the market and its past record; it is not a forecast or advice.</div></div>`}
 function ggRegBt(){const R=GG.regime[GGT];if(!R)return '';const B=R.bt,h=B.h[B.h.length-1],u=GGT==='1D'?' days':' weeks';
   const c=(r,k)=>{const x=r.cols[k+h];return x?`<td class="r num ${x[0]>0?'up':x[0]<0?'dn':''}">${sg(x[0])}</td><td class="r num hm">${x[1]}%</td>`:'<td class="r muted">–</td><td class="hm"></td>'};
   const tb=(title,rows,cls)=>`<div class="xsec"><h3>${title}</h3><div class="xwrap"><table class="stab"><thead><tr><th>Reading</th><th class="r">${GGT==='1D'?'Days':'Weeks'}</th><th class="r">BTC next ${h}${u}</th><th class="r hm">Up</th><th class="r">Alts (TOTAL3ES)</th><th class="r hm">Up</th><th class="r">Alts vs BTC</th><th class="r hm">Up</th></tr></thead><tbody>${rows.map(r=>`<tr${r.label==='All'?' class="wk"':''}${r.label===R.name?' style="background:var(--acc-bg)"':''}><td class="${r.label==='All'?'':cls(r.label)}"><b>${esc(r.label)}</b></td><td class="r num">${r.n}</td>${c(r,'btc')}${c(r,'alt')}${c(r,'ratio')}</tr>`).join('')}</tbody></table></div></div>`;
@@ -619,6 +652,7 @@ function gaugesSection(){if(!GG){loadGg();return '<div class="empty">Loading the
   ${ggTestPick()}
   ${ggGaugeBt()}
   <h3 style="margin-top:6px">Regime history</h3>${ggRegHist()}
+  ${ggNow()}
   ${ggRegBt()}
   <div style="height:16px"></div>`}
 function renderFg(){return cfgiOurs()+'<div style="height:8px"></div>'+cfgiPanel()}

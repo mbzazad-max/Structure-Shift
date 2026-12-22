@@ -40,6 +40,8 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
 - **Market gauges graphs** (22 Dec 2026, `#gauges`): one graph per gauge, same design as the coin graph on `#altfg` (F&G line in zone colours,
   level on the right axis, dashed RSI(7) with 30 / 70 lines, 1D / 1W, 1Y / 3Y / All, Full screen). RSI(7) is worked out in the page from the
   level in `gauges/<ID>.json` and is not inverted, so on USDT.D, USDC.D and USDT.D+USDC.D a high RSI goes with fear.
+- **Market now, in words** (22 Dec 2026, below Regime history): `ggNow()` in the page writes the read from `gauges.json` and the gauge histories, so it
+  changes with every build. The Risk 25 / 75 test it quotes is `regime.<tf>.bt.level_rows` (all history) and `level_recent` (from 2022) from build/gauges.js.
 - **Stablecoin dominance emails** (21 Dec 2026, owner: "alert for usdt.d & (usdt.d+usdc.d) for D/W when they reaches greed & fear zones"):
   the same script, rules in `cfgi.alert.rules`: USDT.D and USDT.D+USDC.D Market gauges scores on **1D and 1W**, one email when the score
   closes above 75 (greed zone, re-arms at 70) and one when it closes below 25 (fear zone, re-arms at 30). The scores are the board's inverted

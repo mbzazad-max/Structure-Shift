@@ -28,6 +28,9 @@ for (const g of Gm.G.list) { const x = J.gauges[g.id]; if (!x) { bad(g.id + ' mi
     if (!H.length || H[H.length - 1][1] !== r.score) bad(`${g.id} ${tf}: history does not end at the latest score`); } }
 if (!J.list.find(g => g.id === 'USDT.D+USDC.D' && g.invert)) bad('USDT.D+USDC.D not listed as inverted');
 for (const tf of ['1D', '1W']) { const R = J.regime[tf]; if (!R || !R.name || !J.regimes.includes(R.name)) { bad(tf + ' regime missing'); continue; }
+  for (const k of ['level_rows', 'level_recent']) { const lv = R.bt[k] || [], all = lv.find(r => r.label === 'All'), sum = lv.filter(r => r !== all).reduce((s, r) => s + r.n, 0);
+    // n is the largest count over BTC / alts / ratio, whose histories differ by a few bars, so allow 2%
+    if (!all || lv.length !== 4 || sum < all.n || sum > all.n * 1.02) bad(`${tf} ${k}: Risk 25 / 75 rows missing or not adding up`); }
   if (Gm.regimeName(R.risk, R.alts) !== R.name) bad(tf + ' regime name does not match its axes'); }
 console.log(fail ? fail + ' check(s) failed' : `Market gauges OK: ${n} cut-off checks show no look-ahead; ${Object.keys(J.gauges).length} gauges; regime 1D ${J.regime['1D'].name}, 1W ${J.regime['1W'].name}.`);
 process.exit(fail ? 1 : 0);
