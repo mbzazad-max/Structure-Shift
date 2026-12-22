@@ -42,6 +42,12 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   level in `gauges/<ID>.json` and is not inverted, so on USDT.D, USDC.D and USDT.D+USDC.D a high RSI goes with fear.
 - **Market now, in words** (22 Dec 2026, below Regime history): `ggNow()` in the page writes the read from `gauges.json` and the gauge histories, so it
   changes with every build. The Risk 25 / 75 test it quotes is `regime.<tf>.bt.level_rows` (all history) and `level_recent` (from 2022) from build/gauges.js.
+- **Stocks & Metals** (22 Dec 2026, `#stocks`): `build/stocks.js` gives the S&P 500, gold, silver (Market-Data `tv/`) and 18 shares (repo
+  stock-data, newest file wins) the same Fear & Greed as the coins on **1D and 1W**, on the same page code as `#altfg` (`cfUse()` swaps the
+  data). Differences: windows in trading days (252 a year), Monday-Friday weeks, Dominance becomes Strength (vs the S&P 500 or gold), and no
+  order book, search, social or whale signal (crypto only), so six signals share 100%. SPCX appears once it has 346 daily candles; BMNR starts at
+  its 5 Jun 2025 US listing. stock-data does not dispatch: new shares data shows on the next hourly build. Settings `config/valuation.json` `stocks`;
+  output `public/btc-valuation/stocks.json` + `stocks/<SYM>.json`; `tests/stocks.js` checks no look-ahead, the weeks and the output.
 - **Stablecoin dominance emails** (21 Dec 2026, owner: "alert for usdt.d & (usdt.d+usdc.d) for D/W when they reaches greed & fear zones"):
   the same script, rules in `cfgi.alert.rules`: USDT.D and USDT.D+USDC.D Market gauges scores on **1D and 1W**, one email when the score
   closes above 75 (greed zone, re-arms at 70) and one when it closes below 25 (fear zone, re-arms at 30). The scores are the board's inverted

@@ -215,7 +215,7 @@ function build(md) {
   return out;
 }
 
-module.exports = { build, signals, combine, zone, pctRank, toWeek, extendDaily, daySeries, onDays, onWeeks, dayMean, KEYS, ZONES, CFG, ASSETS, DAY };
+module.exports = { build, signals, combine, zone, backtest, ema, alignTo, pctRank, toWeek, extendDaily, daySeries, onDays, onWeeks, dayMean, KEYS, ZONES, CFG, ASSETS, DAY };
 
 if (require.main === module) {
   // cfgi.json = every coin's latest reading (no history, so the tab opens fast); cfgi/<SYM>.json = that coin's history and

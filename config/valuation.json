@@ -1056,5 +1056,204 @@
    "1D": 10,
    "1W": 2
   }
+ },
+ "stocks": {
+  "_about": "Stocks & Metals Fear & Greed, #stocks tab (owner request 22 Dec 2026: 'add stock & metals to a new tab, everything should be same as #altfg except cfgi stuff'). build/stocks.js: the signals, ranking and zones of build/cfgi.js. Changed for markets that trade 5 days a week: tf windows are in trading days covering the same calendar time as the coins' (365 days = 252, 14 days = 10, ...); SMA 50/200, its slope, RSI, Stochastic and MACD keep their standard lengths. Weights = the coins' Price 30, Impulse 30 and 5 each for the rest, scaled to 100% over the six signals that exist here (no order book, search, social or whale data). tv = Market-Data tv/<id>_1D.csv, stock = repo stock-data <key>, 1D*.csv (newest file wins). vs = what the asset is measured against in the Strength signal (none for the ASX shares: no ASX index in the data). weekly = TradingView weekly file used for the weeks before the daily file starts. from = ignore older candles (BMNR was a barely traded shell before its 5 Jun 2025 US listing).",
+  "assets": [
+   {
+    "sym": "SPX",
+    "name": "S&P 500",
+    "tv": "SP_SPX",
+    "cur": "",
+    "vs": "GOLD"
+   },
+   {
+    "sym": "GOLD",
+    "name": "Gold",
+    "tv": "TVC_GOLD",
+    "vs": "SPX"
+   },
+   {
+    "sym": "SILVER",
+    "name": "Silver",
+    "tv": "TVC_SILVER",
+    "vs": "GOLD"
+   },
+   {
+    "sym": "CBA",
+    "name": "Commonwealth Bank",
+    "stock": "ASX_DLY_CBA",
+    "cur": "A$"
+   },
+   {
+    "sym": "BHP",
+    "name": "BHP Group",
+    "stock": "ASX_DLY_BHP",
+    "cur": "A$"
+   },
+   {
+    "sym": "AAPL",
+    "name": "Apple",
+    "stock": "BATS_AAPL",
+    "vs": "SPX",
+    "weekly": "BATS_AAPL, 1W_c5dcf.csv"
+   },
+   {
+    "sym": "AMZN",
+    "name": "Amazon",
+    "stock": "BATS_AMZN",
+    "vs": "SPX"
+   },
+   {
+    "sym": "AVGO",
+    "name": "Broadcom",
+    "stock": "BATS_AVGO",
+    "vs": "SPX"
+   },
+   {
+    "sym": "BMNR",
+    "name": "BitMine",
+    "stock": "BATS_BMNR",
+    "vs": "SPX",
+    "from": "2025-06-05"
+   },
+   {
+    "sym": "DELL",
+    "name": "Dell",
+    "stock": "BATS_DELL",
+    "vs": "SPX"
+   },
+   {
+    "sym": "GOOGL",
+    "name": "Alphabet Google",
+    "stock": "BATS_GOOGL",
+    "vs": "SPX"
+   },
+   {
+    "sym": "HOOD",
+    "name": "Robinhood",
+    "stock": "BATS_HOOD",
+    "vs": "SPX"
+   },
+   {
+    "sym": "IBM",
+    "name": "IBM",
+    "stock": "BATS_IBM",
+    "vs": "SPX"
+   },
+   {
+    "sym": "INTC",
+    "name": "Intel",
+    "stock": "BATS_INTC",
+    "vs": "SPX"
+   },
+   {
+    "sym": "META",
+    "name": "Meta",
+    "stock": "BATS_META",
+    "vs": "SPX"
+   },
+   {
+    "sym": "MSFT",
+    "name": "Microsoft",
+    "stock": "BATS_MSFT",
+    "vs": "SPX"
+   },
+   {
+    "sym": "MSTR",
+    "name": "Strategy MicroStrategy",
+    "stock": "BATS_MSTR",
+    "vs": "SPX"
+   },
+   {
+    "sym": "NVDA",
+    "name": "Nvidia",
+    "stock": "BATS_NVDA",
+    "vs": "SPX"
+   },
+   {
+    "sym": "ORCL",
+    "name": "Oracle",
+    "stock": "BATS_ORCL",
+    "vs": "SPX"
+   },
+   {
+    "sym": "SPCX",
+    "name": "SpaceX",
+    "stock": "BATS_SPCX",
+    "vs": "SPX"
+   },
+   {
+    "sym": "TSLA",
+    "name": "Tesla",
+    "stock": "BATS_TSLA",
+    "vs": "SPX"
+   }
+  ],
+  "cards": [
+   "SPX",
+   "GOLD",
+   "SILVER",
+   "CBA"
+  ],
+  "weights": {
+   "price": 0.375,
+   "impulse": 0.375,
+   "volatility": 0.0625,
+   "volume": 0.0625,
+   "technical": 0.0625,
+   "dominance": 0.0625
+  },
+  "min_days": 346,
+  "tf": {
+   "1D": {
+    "lookback": 252,
+    "min_bars": 126,
+    "ma_fast": 50,
+    "ma_slow": 200,
+    "slope": 20,
+    "impulse": 10,
+    "ret_win": 63,
+    "vol_win": 14,
+    "volume_avg": 21,
+    "back": 5,
+    "horizons": [
+     21,
+     63
+    ]
+   },
+   "1W": {
+    "lookback": 208,
+    "min_bars": 104,
+    "ma_fast": 10,
+    "ma_slow": 40,
+    "slope": 4,
+    "impulse": 4,
+    "ret_win": 26,
+    "vol_win": 8,
+    "volume_avg": 12,
+    "horizons": [
+     4,
+     13
+    ],
+    "back": 4
+   }
+  },
+  "labels": {
+   "price": "Price",
+   "impulse": "Impulse",
+   "volatility": "Volatility",
+   "volume": "Volume",
+   "technical": "Technical",
+   "dominance": "Strength"
+  },
+  "sources": {
+   "price": "Close vs its fast and slow SMA (1D 50/200 days, 1W 10/40 weeks) and the slow SMA's slope",
+   "impulse": "Move over the last 10 trading days (1W: 4 weeks), raw and in sigmas of recent moves",
+   "volatility": "Realised volatility (14 trading days / 8 weeks); counts as greed when price is rising, fear when falling",
+   "volume": "Volume vs its average (21 trading days / 12 weeks). Gold and silver have no volume in the data",
+   "technical": "Average of RSI(14), Stochastic %K and the MACD histogram",
+   "dominance": "Change against a benchmark over 10 trading days (1W: 4 weeks): US stocks vs the S&P 500, S&P 500 vs gold, gold vs the S&P 500, silver vs gold. None for CBA and BHP"
+  }
  }
 }

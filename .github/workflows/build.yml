@@ -45,6 +45,12 @@ jobs:
           token: ${{ secrets.MARKET_DATA_TOKEN }}
           path: md
           fetch-depth: 1
+      - uses: actions/checkout@v4   # shares for the Stocks & Metals tab; without it that tab keeps its last good readings
+        continue-on-error: true
+        with:
+          repository: mbzazad-max/stock-data
+          path: sd
+          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -68,6 +74,10 @@ jobs:
         run: node build/gauges.js md
       - name: Market gauges test
         run: node tests/gauges.js md
+      - name: Build the Stocks & Metals Fear & Greed (S&P 500, gold, silver from Market-Data; shares from stock-data)
+        run: node build/stocks.js md sd
+      - name: Stocks & Metals test
+        run: node tests/stocks.js md sd
       - name: Fear & Greed email check (BTC above 70; USDT.D and USDT.D+USDC.D greed above 75 / fear below 25; 1D and 1W; state in history/fg_alerts.json)
         run: node build/fgalert.js
       - name: Fear & Greed alert test
@@ -76,7 +86,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json public/btc-valuation/cfgi.json public/btc-valuation/cfgi public/btc-valuation/gauges.json public/btc-valuation/gauges
+          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json public/btc-valuation/cfgi.json public/btc-valuation/cfgi public/btc-valuation/gauges.json public/btc-valuation/gauges public/btc-valuation/stocks.json public/btc-valuation/stocks
           [ -f history/fg_alerts.json ] && git add history/fg_alerts.json
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git commit -q -m "Board build $(node -p "require('./public/freshness.json').generated")"
