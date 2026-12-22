@@ -92,6 +92,9 @@ function fwdTable(T, lab, F, hs, order) {
 }
 
 const RISK = ['Risk-off', 'Neutral', 'Risk-on'], LEAD = ['BTC leads', 'Mixed', 'Alts lead'];
+// Owner's question (22 Dec 2026): buy when Risk is 25 or below, exit at 75 or above? Same forward test at those two levels.
+const LEVELS = ['Risk 75 or above', 'Risk 25 to 75', 'Risk 25 or below'];
+const level = v => v == null ? null : v >= 75 ? LEVELS[0] : v <= 25 ? LEVELS[2] : LEVELS[1];
 const NAMES = { 'Risk-on|Alts lead': 'Alt season', 'Risk-on|Mixed': 'Risk-on', 'Risk-on|BTC leads': 'Risk-on, BTC-led',
   'Neutral|Alts lead': 'Rotation into alts', 'Neutral|Mixed': 'Neutral', 'Neutral|BTC leads': 'Rotation into BTC',
   'Risk-off|Alts lead': 'Risk-off, alts holding up', 'Risk-off|Mixed': 'Risk-off', 'Risk-off|BTC leads': 'Risk-off, flight to BTC' };
@@ -148,6 +151,11 @@ function build(md) {
       bt: { h: hs, rows: fwdTable(T, lab, F, hs, ORDER), risk_rows: fwdTable(T, risk.map(x => axis(x, RISK)), F, hs, RISK.slice().reverse()),
             lead_rows: fwdTable(T, alts.map(x => axis(x, LEAD)), F, hs, LEAD.slice().reverse()) }
     };
+    const lv = risk.map(level);   // spells = separate stretches at that level (the bars inside one stretch overlap, so they are not independent)
+    // level_recent = the same from 2022 on (after the 2021 top): the 2017 and 2021 runs carry most of the full-history result
+    const lvTable = L => fwdTable(T, L, F, hs, LEVELS).map(r => Object.assign(r, { spells: r.label === 'All' ? null : L.filter((x, k) => x === r.label && L[k - 1] !== x).length }));
+    out.regime[tf].bt.level_rows = lvTable(lv);
+    out.regime[tf].bt.level_recent = lvTable(lv.map((x, k) => T[k] >= Date.UTC(2022, 0, 1) / 1000 ? x : null));
     // per gauge: what the whole market (TOTALES) did after each zone of that gauge
     const MK = { mkt: byT(B) };
     for (const id of Object.keys(out.gauges)) {
@@ -159,7 +167,7 @@ function build(md) {
   return out;
 }
 
-module.exports = { build, score, regimeName, sumOf, ratioOf, daily, ORDER, G };
+module.exports = { build, score, regimeName, level, LEVELS, sumOf, ratioOf, daily, ORDER, G };
 
 if (require.main === module) {
   const MD = path.resolve(process.argv[2] || 'md'), DIR = path.join(ROOT, 'public', 'btc-valuation'), SUB = path.join(DIR, 'gauges');
