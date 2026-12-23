@@ -70,6 +70,10 @@ jobs:
         run: node build/cfgi.js md
       - name: CFGI-style Fear & Greed test
         run: node tests/cfgi.js md
+      - name: Build the cheap / expensive reading on the Structure tab (ETH trial; keeps the last good reading on any failure)
+        run: node build/value.js md
+      - name: Cheap / expensive test
+        run: node tests/value.js md
       - name: Build the market gauges Fear & Greed and regime (TOTAL, TOTALES, TOTAL2ES, TOTAL3ES, OTHERS, STABLE.C, BTC.D, USDT.D, USDC.D, USDT.D+USDC.D)
         run: node build/gauges.js md
       - name: Market gauges test
@@ -86,7 +90,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json public/btc-valuation/cfgi.json public/btc-valuation/cfgi public/btc-valuation/gauges.json public/btc-valuation/gauges public/btc-valuation/stocks.json public/btc-valuation/stocks
+          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json public/btc-valuation/value.json public/btc-valuation/cfgi.json public/btc-valuation/cfgi public/btc-valuation/gauges.json public/btc-valuation/gauges public/btc-valuation/stocks.json public/btc-valuation/stocks
           [ -f history/fg_alerts.json ] && git add history/fg_alerts.json
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git commit -q -m "Board build $(node -p "require('./public/freshness.json').generated")"

@@ -211,6 +211,15 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 .ggnow{columns:2 400px;column-gap:32px;font-size:15px;line-height:1.55}.ggnow p{break-inside:avoid;margin:0 0 12px}
 .rgs{font-family:inherit}
 .cfrow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+/* Cheap / expensive reading, ETH trial (23 Dec 2026) */
+.val2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
+.val2>section{padding:14px 16px;display:grid;gap:10px;align-content:start;min-width:0}
+.val2>section+section{border-left:1px solid var(--line)}
+.val2>.vfull{grid-column:1/-1;border-left:0!important;border-top:1px solid var(--line)}
+.val2 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.val2 .stab td.pc{font-weight:600;white-space:nowrap}
+@media (max-width:820px){.val2{grid-template-columns:minmax(0,1fr)}.val2>section+section{border-left:0;border-top:1px solid var(--line)}}
+.valbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.valbox .val2{border-top:0}
 </style>
 
 <div class="wrap">
@@ -259,30 +268,61 @@ const vp=v=>`<span class="vpill ${VCLS[v.verdict]}">${esc(v.verdict)}</span>`;
 
 async function load(){try{const r=await fetch('data.json',{cache:'no-store'});const s=await r.json();COINS=s.coins||{};META=s.meta||{};ORDER=(META.order||Object.keys(COINS)).filter(k=>COINS[k]);LOG=(s.events||[]).slice()}catch(e){}}
 
-function vCell(c){const v=c.val;return `<div class="vcell"><span>${vp(v)} <span class="num small">${v.score>0?'+':''}${v.score}</span></span><div class="vbar" title="Score ${v.score} (−100 expensive … +100 cheap)"><i style="left:${(v.score+100)/2}%"></i></div><span class="small muted">${v.bull} of ${v.n} TFs bullish</span></div>`}
+/* ---------- Cheap / expensive reading (value.json from build/value.js): trial on the coins in that file, ETH only for now ---------- */
+let VAL=null;
+async function loadVal(){try{const r=await fetch('value.json',{cache:'no-store'});VAL=await r.json()}catch(e){}}
+const valOf=s=>VAL&&VAL.coins&&VAL.coins[s]||null;
+const VPER={'1M':'1 month','6M':'6 months','1Y':'1 year','2Y':'2 years'};
+const vSide={usd:{h:'In dollars',s:'in $',px:x=>'$'+MS.fmt(x)},btc:{h:'Against BTC',s:'vs BTC',px:x=>x.toFixed(5)+' BTC'}};
+const vLab=(k,x)=>`<span class="vpill ${x.label||'Neutral'}">${x.label?x.label+' '+vSide[k].s:'No label'}</span>`;
+const vPc=p=>Math.abs(p)<0.05?'<span class="muted">same</span>':`<span class="${p<0?'up':'dn'}">${Math.abs(p).toFixed(Math.abs(p)<10?1:0)}% ${p<0?'cheaper':'more expensive'}</span>`;
+function vWhy(x){const m=x.mood['1W'],z=m.zone?m.zone.toLowerCase():'not known',P=VAL.agree.map(k=>VPER[k]).join(' and ');
+  if(x.side==='Mixed')return `No label: ${P} do not agree.`;
+  const lo=x.side==='Cheaper';return x.label?`${lo?'Below':'Above'} its typical price for ${P}, and the weekly mood agrees (${z}).`:`${lo?'Below':'Above'} its typical price for ${P}, but the weekly mood is ${z}, not ${lo?'fear':'greed'}, so no label.`}
+function valCol(k,x){const S=vSide[k],m=x.mood,W=m['1W'],D=m['1D'],T=x.structure||{};
+  const row=(p,v)=>v?`<tr><td class="pc">${VPER[p]}</td><td class="pc">${vPc(v.pct)}</td><td class="r num pc">${S.px(v.typical).replace(' BTC','')}</td><td class="r num pc">${v.below} of ${v.n}</td></tr>`:`<tr><td><b>${VPER[p]}</b></td><td colspan="3" class="muted">not enough history</td></tr>`;
+  const st=tf=>{const t=T[tf];return t?`<span class="pill ${t.dir}">${arrow(t.dir)} ${tf} ${t.dir}</span>`:''},f1=T['1D']&&T['1D'].flip;
+  return `<section><div class="top"><h3>${S.h} <span class="num" style="text-transform:none;letter-spacing:0">${S.px(x.price)}</span></h3>${vLab(k,x)}</div><div class="small">${vWhy(x)}</div>
+  <table class="stab"><thead><tr><th>Period</th><th>Now vs typical</th><th class="r">Typical</th><th class="r">Days it was cheaper</th></tr></thead><tbody>${Object.keys(VAL.periods).map(p=>row(p,x.periods[p])).join('')}</tbody></table>
+  <dl class="kv"><dt>Fear &amp; Greed</dt><dd>1W <b class="${zcls(W.zone)}">${W.score.toFixed(0)} ${W.zone}</b> · 1D <span class="${zcls(D.zone)}">${D.score.toFixed(0)} ${D.zone}</span></dd>
+  <dt>Structure</dt><dd>${st('1D')} ${st('1W')}${f1?`<div class="small muted">1D turns ${f1.to.toLowerCase()} on a daily close ${f1.side} ${S.px(f1.level)}</div>`:''}</dd></dl></section>`}
+function valBt(s,V){const h=VAL.horizons[VAL.horizons.length-1],g=(r,k)=>r.next[k],cut=new Date(V.usd.backtest.split*1000).getUTCFullYear();
+  const c=(r,k)=>{const x=g(r,k);return x?`<td class="r num ${x.med>0?'up':x.med<0?'dn':''}">${sg(x.med)}</td>`:'<td class="r muted">–</td>'};
+  const tb=k=>{const B=V[k].backtest,at=(L,n)=>L.find(r=>r.name===n);return `<div class="xsec"><h3>${vSide[k].h} <small>since ${dU(B.from)}</small></h3><div style="overflow-x:auto"><table class="stab"><thead><tr><th>Reading</th><th class="r">Times</th><th class="r">Next 30D</th><th class="r">Next ${h}D</th><th class="r">${h}D before ${cut}</th><th class="r">${h}D since ${cut}</th></tr></thead><tbody>${B.rows.map(r=>`<tr${r.name==='All days'?' class="wk"':''}><td>${r.name}</td><td class="r num">${r.name==='All days'?'':r.spells}</td>${c(r,30)}${c(r,h)}${c(at(B.before,r.name),h)}${c(at(B.since,r.name),h)}</tr>`).join('')}</tbody></table></div></div>`};
+  return `<details><summary>How did these labels do before?</summary><div class="zones" style="margin-top:10px">${tb('usd')}${tb('btc')}</div><p class="small muted" style="margin:8px 0 0">Median ${esc(s)} move after each reading, in dollars and against BTC. Times = separate spells. That is a small number, so read it as a hint, not proof.</p></details>`}
+function valPanel(s){const V=valOf(s);if(!V)return '';
+  return `<div class="val2">${valCol('usd',V.usd)}${valCol('btc',V.btc)}<section class="vfull"><div class="small muted"><b>Trial on ${esc(s)}.</b> Typical = the middle daily close of the period. <b>Cheap</b> needs ${VAL.agree.map(k=>VPER[k]).join(' and ')} both below typical and the weekly Fear &amp; Greed in fear; <b>Expensive</b> needs both above and greed. In dollars it is the weekly score on the <a href="#altfg">Alt Fear &amp; Greed</a> tab; against BTC it is the same method run on the ${esc(s)}/BTC price. A cheap coin can get cheaper.</div>${valBt(s,V)}</section></div>`}
+/* the short version, in the row's Valuation cell */
+const valCell=V=>`<div class="vcell"><span>${vLab('usd',V.usd)}</span><span>${vLab('btc',V.btc)}</span><span class="small muted">1 year: ${['usd','btc'].map(k=>V[k].periods['1Y']?vPc(V[k].periods['1Y'].pct)+' '+vSide[k].s:'').filter(Boolean).join(', ')}</span></div>`;
+function vCell(c){const V=valOf(c.sym);if(V)return valCell(V);const v=c.val;return `<div class="vcell"><span>${vp(v)} <span class="num small">${v.score>0?'+':''}${v.score}</span></span><div class="vbar" title="Score ${v.score} (−100 expensive … +100 cheap)"><i style="left:${(v.score+100)/2}%"></i></div><span class="small muted">${v.bull} of ${v.n} TFs bullish</span></div>`}
+/* structure pill: the trial coin says Bullish / Bearish from its own side (BTC/coin bearish = coin bullish vs BTC), the others Cheaper / Pricier */
+const coinDir=s=>s==='Bullish'?'Bearish':s==='Bearish'?'Bullish':s;
+const sPill=(c,x)=>{const d=valOf(c.sym)?coinDir(x.structure):x.structure,t=valOf(c.sym)?d||'-':x.structure==='Bullish'?'Cheaper':x.structure==='Bearish'?'Pricier':'-';return `<span class="pill ${d}" title="${valOf(c.sym)?esc(c.sym)+' vs BTC. BTC/'+esc(c.sym)+' ':''}${x.trend}: ${esc(x.why)}">${arrow(d)} ${t}</span>`};
 function tfCell(c,tf){const x=c.tf[tf];if(!x)return `<div class="tfc"><span class="lab">${tf}</span><span class="muted small">no data</span></div>`;
-  const t=x.shift?`<span class="${x.shift.to==='Bullish'?'up':'dn'}" title="BTC/${esc(c.sym)} flips ${x.shift.to.toLowerCase()} on a ${tf} close ${x.shift.side} ${f(x.shift.level)}">${x.shift.side==='above'?'▲':'▼'}</span> <span class="num">${f(x.shift.level)}</span> ${pct(x.dist_shift)}<span class="usd" title="${esc(c.sym)} price when BTC/${esc(c.sym)} reaches ${f(x.shift.level)}, if BTC stays at ${usd(BTCPX())}">${esc(c.sym)} ${usd(coinAt(x.shift.level))}</span>`:'no flip yet';
-  return `<div class="tfc"><span class="lab">${tf}</span><span><span class="pill ${x.structure}" title="${x.trend}: ${esc(x.why)}">${arrow(x.structure)} ${x.structure==='Bullish'?'Cheaper':x.structure==='Bearish'?'Pricier':'-'}</span>${x.pending?' <span class="pill flag" title="BTC/coin is past the flip level; needs a close">pending</span>':''}</span><span class="trig">${t}</span></div>`}
+  const own=valOf(c.sym)&&x.shift,cd=own?coinDir(x.shift.to):'';
+  const t=own?`<span class="${cls(cd)}" title="${esc(c.sym)} turns ${cd.toLowerCase()} vs BTC on a ${tf} close ${x.shift.side==='above'?'below':'above'} ${(1/x.shift.level).toFixed(5)} BTC (BTC/${esc(c.sym)} ${x.shift.side} ${f(x.shift.level)})">${arrow(cd)}</span> <span class="num">${(1/x.shift.level).toFixed(5)}</span> ${pct((c.price/x.shift.level-1)*100)}<span class="usd" title="${esc(c.sym)} price at that level, if BTC stays at ${usd(BTCPX())}">${esc(c.sym)} ${usd(coinAt(x.shift.level))}</span>`:x.shift?`<span class="${x.shift.to==='Bullish'?'up':'dn'}" title="BTC/${esc(c.sym)} flips ${x.shift.to.toLowerCase()} on a ${tf} close ${x.shift.side} ${f(x.shift.level)}">${x.shift.side==='above'?'▲':'▼'}</span> <span class="num">${f(x.shift.level)}</span> ${pct(x.dist_shift)}<span class="usd" title="${esc(c.sym)} price when BTC/${esc(c.sym)} reaches ${f(x.shift.level)}, if BTC stays at ${usd(BTCPX())}">${esc(c.sym)} ${usd(coinAt(x.shift.level))}</span>`:'no flip yet';
+  return `<div class="tfc"><span class="lab">${tf}</span><span>${sPill(c,x)}${x.pending?' <span class="pill flag" title="BTC/coin is past the flip level; needs a close">pending</span>':''}</span><span class="trig">${t}</span></div>`}
 const FILTERS=[['all','All'],['cheap','Cheap + getting cheaper'],['pricey','Expensive + getting pricier'],['flip','Fresh 1D/1W flip'],['pend','Flip pending']];
 const SORTS=[['board','Board order'],['cheap','Cheapest first'],['pricey','Priciest first']];
 const fresh=c=>['1D','1W'].some(t=>{const x=c.tf[t],e=x&&x.last_event;return e&&e.kind==='CHoCH'&&(Date.now()/1000-e.t)<(t==='1D'?7:28)*86400});
-function passes(c){if(FILTER==='all')return true;const v=c.val.verdict;
+function passes(c){if(FILTER==='all')return true;const v=c.val.verdict,V=valOf(c.sym);
+  if(V&&(FILTER==='cheap'||FILTER==='pricey')){const w=FILTER==='cheap'?'Cheap':'Expensive';return V.usd.label===w||V.btc.label===w}
   if(FILTER==='cheap')return v==='Cheap'||v==='Getting cheaper';if(FILTER==='pricey')return v==='Expensive'||v==='Getting pricier';
   if(FILTER==='flip')return fresh(c);return TFS.some(t=>c.tf[t]&&c.tf[t].pending)}
 function renderOverview(){
-  const k={};VERD.forEach(v=>k[v]=[]);ORDER.forEach(s=>k[COINS[s].val.verdict].push(s));
+  const k={};VERD.forEach(v=>k[v]=[]);ORDER.forEach(s=>{if(!valOf(s))k[COINS[s].val.verdict].push(s)});const trial=ORDER.filter(valOf);
   const sum=VERD.map(v=>`<div class="mcell"><h3>${v}</h3><b class="${v}">${k[v].length}</b><div class="small muted">${VTXT[v]}</div><div class="fchips">${k[v].map(s=>`<button class="fchip" type="button" data-go="${s}">${s}</button>`).join('')||'<span class="muted small">none</span>'}</div></div>`).join('');
   const chips=FILTERS.map(([key,l])=>`<button class="chip" type="button" data-filter="${key}" aria-pressed="${FILTER===key}">${l}</button>`).join('')
     +'<span class="sep" aria-hidden="true"></span><span class="lbl">Sort</span>'+SORTS.map(([key,l])=>`<button class="chip" type="button" data-sort="${key}" aria-pressed="${SORT===key}">${l}</button>`).join('');
   const list=ORDER.filter(s=>passes(COINS[s]));
   if(SORT==='cheap')list.sort((a,b)=>COINS[b].val.score-COINS[a].val.score);else if(SORT==='pricey')list.sort((a,b)=>COINS[a].val.score-COINS[b].val.score);
   const rows=list.map(s=>{const c=COINS[s];
-    return `<div class="row v8" data-q="${s}" data-go="${s}" role="link" tabindex="0" aria-label="Open BTC/${s}"><div class="coin"><b>BTC/${s}</b><span class="num small">${f(c.price)}</span><span class="gap">1 ${s} = ${inBtc(c.price)} BTC · ${usd(coinAt(c.price))}</span></div>${vCell(c)}${TFS.map(t=>tfCell(c,t)).join('')}</div>`}).join('')||'<div class="empty">No pairs match this filter.</div>';
-  return `<section class="vsum">${sum}</section><div class="chips" role="group" aria-label="Filter and sort pairs">${chips}</div>
+    return `<div class="row v8" data-q="${s}" data-go="${s}" role="link" tabindex="0" aria-label="Open BTC/${s}"><div class="coin"><b>BTC/${s}</b><span class="num small">${f(c.price)}</span><span class="gap">1 ${s} = ${inBtc(c.price)} BTC · ${usd(coinAt(c.price))}</span></div>${vCell(c)}${TFS.map(t=>tfCell(c,t)).join('')}</div>${valOf(s)?`<div data-q="${s}">${valPanel(s)}</div>`:''}`}).join('')||'<div class="empty">No pairs match this filter.</div>';
+  return `<section class="vsum">${sum}</section>${trial.length?`<div class="small muted">${trial.join(', ')} is not counted in these boxes: it is testing the new cheap / expensive reading, shown under its row.</div>`:''}<div class="chips" role="group" aria-label="Filter and sort pairs">${chips}</div>
   <h2>BTC/coin pairs</h2>
   <section class="board"><div class="row head v8"><div>Pair</div><div>Valuation</div>${TFS.map(t=>`<div>${t}</div>`).join('')}</div>${rows}</section>
   <section class="wrap" style="gap:8px"><h2>Status changes</h2>${logHtml(LOG)}</section>`}
-function logHtml(list){const L=list.slice().sort((a,b)=>b.t-a.t).slice(0,60);
+function logHtml(list){const L=list.filter(e=>!(e.type==='valuation'&&valOf(e.sym))).sort((a,b)=>b.t-a.t).slice(0,60);
   if(!L.length)return '<div class="log"><div class="empty" style="display:block">No changes recorded yet. Each rebuild compares against the previous snapshot and lists valuation changes, structure flips, BOS continuations, trend changes and pending flips here.</div></div>';
   return '<div class="log">'+L.map(e=>`<div><span class="muted num">${when(e.t,true)}</span><b>BTC/${esc(e.sym)}</b><span>${esc(e.tf)}</span><span>${e.type==='valuation'?`Valuation ${esc(e.from)} → ${vp({verdict:e.to})}`:e.type==='structure'?`<span class="${cls(e.to)}">Structure ${esc(e.from)} → ${esc(e.to)} (${e.to==='Bullish'?'coin cheaper':'coin pricier'})</span>`:e.type==='trend'?`Trend ${esc(e.from)} → <span class="${cls(e.to)}">${esc(e.to)}</span>`:e.type==='pending'?`<span class="rg">Flip to ${esc(e.to)} pending</span>`:`<span class="${cls(e.to)}">BOS</span>`} <span class="muted">${esc(e.note||'')}</span></span></div>`).join('')+'</div>'}
 function lvl(c,L){return `<div class="small">At this level: <b>${esc(c.sym)} ${usd(coinAt(L))}</b> if BTC stays at ${usd(BTCPX())}, or <b>BTC ${usd(btcAt(c,L))}</b> if ${esc(c.sym)} stays at ${usd(coinAt(c.price))} · 1 ${esc(c.sym)} = ${inBtc(L)} BTC</div>`}
@@ -301,11 +341,12 @@ function zoneHtml(z){return `<div class="z ${z.role}"><div class="zt"><span clas
   <div class="small">${esc(ZS)} ${usd(coinAt(z.hi))} – ${usd(coinAt(z.lo))} at today's BTC</div>
   <div>${z.strength==='Strong'?'<span class="tag str">STRONG</span>':'<span class="tag">MODERATE</span>'}${z.methods.map(m=>`<span class="tag">${m}</span>`).join('')}${z.tfs.map(t=>`<span class="tag">${t}</span>`).join('')}<span class="muted small">score ${z.score}</span></div>
   <details><summary>${z.labels.length} confluences</summary><ul>${z.labels.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details></div>`}
-function renderCoin(s){const c=COINS[s];if(!c)return renderOverview();ZS=s;const Z=c.zones||{S:[],R:[],IN:[]},v=c.val;
+function renderCoin(s){const c=COINS[s];if(!c)return renderOverview();ZS=s;const Z=c.zones||{S:[],R:[],IN:[]},v=c.val,V=valOf(s);
   return `<button class="btn back" type="button" data-go="overview">← All pairs</button>
-  <div class="dhead"><h1>BTC/${esc(s)}</h1><span class="px">${f(c.price)}</span>${vp(v)}<span class="num">score ${v.score>0?'+':''}${v.score}</span>
+  <div class="dhead"><h1>BTC/${esc(s)}</h1><span class="px">${f(c.price)}</span>${V?vLab('usd',V.usd)+' '+vLab('btc',V.btc):`${vp(v)}<span class="num">score ${v.score>0?'+':''}${v.score}</span>`}
    <span class="muted small">1 BTC buys ${f(c.price)} ${esc(s)} · 1 ${esc(s)} = ${inBtc(c.price)} BTC = ${usd(coinAt(c.price))} · ${esc(c.source||'')} · built ${when(c.built,true)} Sydney</span></div>
-  <div class="note">${esc(VTXT[v.verdict])}. ${v.bull} of ${v.n} timeframes show bullish BTC/${esc(s)} structure.</div>
+  ${V?`<div class="valbox">${valPanel(s)}</div>`:''}
+  <div class="note">${V?'':esc(VTXT[v.verdict])+'. '}${v.bull} of ${v.n} timeframes show bullish BTC/${esc(s)} structure.${V?` The cards below read the BTC/${esc(s)} pair: bearish there means ${esc(s)} is bullish against BTC.`:''}</div>
   <section class="tfgrid">${TFS.map(t=>tfCard(c,t)).join('')}</section>
   <section class="zones"><div class="wrap" style="gap:8px"><h2>Resistance (BTC/${esc(s)})</h2><div class="small muted">Above: where the coin could stop getting cheaper.</div>${Z.R.length?Z.R.map(zoneHtml).join(''):'<div class="muted">No strong or moderate resistance above.</div>'}</div>
    <div class="wrap" style="gap:8px"><h2>Support (BTC/${esc(s)})</h2><div class="small muted">Below: where the coin could stop getting pricier.</div>${Z.S.length?Z.S.map(zoneHtml).join(''):'<div class="muted">No strong or moderate support below.</div>'}</div></section>
@@ -772,7 +813,7 @@ document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closes
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-ggs]'))ggTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#cfsvg'))cfTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
-(async function(){await Promise.all([load(),loadSma(),loadFg()]);render()})();
+(async function(){await Promise.all([load(),loadSma(),loadFg(),loadVal()]);render()})();
 })();
 </script>
 <script src="cloud.js"></script>
