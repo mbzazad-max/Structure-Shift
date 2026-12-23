@@ -70,7 +70,7 @@ jobs:
         run: node build/cfgi.js md
       - name: CFGI-style Fear & Greed test
         run: node tests/cfgi.js md
-      - name: Build the cheap / expensive reading on the Structure tab (ETH trial; keeps the last good reading on any failure)
+      - name: Build the cheap / expensive reading on the Structure tab (every coin; keeps the last good reading on any failure)
         run: node build/value.js md
       - name: Cheap / expensive test
         run: node tests/value.js md
