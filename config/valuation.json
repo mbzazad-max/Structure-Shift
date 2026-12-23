@@ -1257,8 +1257,7 @@
   }
  },
  "value": {
-  "_about": "Cheap / expensive reading on the Structure tab (owner, 23 Dec 2026), build/value.js. Trial on ETH only. periods in days; rule = the period the label uses, near = how close to its lowest (highest) price counts, as % of the lowest-to-highest range; the weekly Fear & Greed must be in a fear (greed) zone too. The other periods are information only. spell_gap = quiet days that end one spell in the backtest; split = the date the backtest is cut in two.",
-  "coins": ["ETH"],
+  "_about": "Cheap / expensive reading on the Structure tab (owner, 23 Dec 2026), build/value.js. Every pair. periods in days; rule = the period the label uses, near = how close to its lowest (highest) price counts, as % of the lowest-to-highest range; the weekly Fear & Greed must be in a fear (greed) zone too. The other periods are information only. spell_gap = quiet days that end one spell in the backtest; split = the date the backtest is cut in two.",
   "periods": { "1M": 30, "6M": 182, "1Y": 365, "2Y": 730 },
   "rule": "1Y",
   "near": 25,
