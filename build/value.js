@@ -5,15 +5,19 @@
    usage: node build/value.js <market-data checkout>      (after build/valuation.js and build/cfgi.js; writes public/btc-valuation/value.json)
 
    Two sides, each judged on its own: `usd` = the coin in dollars, `btc` = the coin priced in BTC (Binance <coin>BTC candles).
-     1 Value      % the price is above (+) or below (-) the typical price of the last 1 month, 6 months, 1 year and 2 years.
-                  Typical = the median daily close of the days before; `below` = on how many of those days it closed lower.
+     1 Value      how far the price is above the lowest and below the highest price (candle lows and highs) of the last 1 month,
+                  6 months, 1 year and 2 years, today so far included. (Owner, 23 Dec 2026: "i don't want middle i want compared
+                  with lowest because crypto is volatile & it can go back to lower any".)
+                  `pos` = place between the two: 0 = at the lowest, 100 = at the highest.
      2 Mood       weekly Fear & Greed. usd: the coin's own 1W score on the Alt Fear & Greed tab. btc: the same signals, weights
                   and zones run on the coin/BTC candles (price, impulse, volatility and technical only: the others are USD or
                   market-wide series), because the tab has no score measured against BTC.
      3 Structure  1D and 1W structure from the boards' own data.json files, seen from the coin's side (BTC/coin bearish = the coin is
                   bullish vs BTC). Shown next to the label, not part of it.
-     4 Label      Cheap = below typical in every `agree` period (6M and 1Y) AND mood in a fear zone; Expensive = the mirror;
-                  otherwise no label. The daily score is passed on for information.
+     4 Label      Cheap = in the bottom `near` % of the `rule` period's lowest-to-highest range AND mood in a fear zone; Expensive = in
+                  the top `near` % AND greed; otherwise no label. The daily score is passed on for information.
+                  Why a share of the range and not a fixed "% above the lowest": ETH in dollars is usually 90% above its 1-year low,
+                  ETH/BTC only 40%, so one fixed % cannot fit both. A quarter is a round number, not the best-scoring one.
    The live price is the last closed 1H candle; F&G uses closed days and weeks only. The backtest replays the same rule at every
    past daily close (mood = the last week closed by then) and is recomputed on every build. */
 'use strict';
@@ -29,12 +33,15 @@ function readCsv(f) { const B = { t: [], o: [], h: [], l: [], c: [], v: [] };
   return B; }
 const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-// price `p` against the `n` daily closes before index `end` (not included); null without full history
-function versus(C, end, n, p) { if (end < n) return null; const W = C.slice(end - n, end), typ = median(W);
-  return { typical: typ, pct: (p / typ - 1) * 100, below: W.filter(x => x < p).length, n }; }
-const side = (V, agree) => agree.every(k => V[k] && V[k].pct < 0) ? 'Cheaper' : agree.every(k => V[k] && V[k].pct > 0) ? 'More expensive' : 'Mixed';
+// price `p` against the lowest low and highest high of candles end-n .. end-1, plus `now` = the live day so far (or null); null without full history
+function versus(D, end, n, p, now) { if (end < n) return null; let lo = p, hi = p, tl = null, th = null;
+  const see = (l, h, t) => { if (l <= lo) { lo = l; tl = t; } if (h >= hi) { hi = h; th = t; } };
+  for (let i = end - n; i < end; i++) see(D.l[i], D.h[i], D.t[i]);
+  if (now) see(now.l, now.h, now.t);
+  return { lo, lo_t: tl, hi, hi_t: th, above: (p / lo - 1) * 100, below: (1 - p / hi) * 100, pos: hi > lo ? (p - lo) / (hi - lo) * 100 : 50 }; }
+const side = v => !v ? null : v.pos <= CFG.near ? 'low' : v.pos >= 100 - CFG.near ? 'high' : 'middle';
 const isFear = z => z === 'Fear' || z === 'Extreme fear', isGreed = z => z === 'Greed' || z === 'Extreme greed';
-const label = (s, zone) => s === 'Cheaper' && isFear(zone) ? 'Cheap' : s === 'More expensive' && isGreed(zone) ? 'Expensive' : null;
+const label = (s, zone) => s === 'low' && isFear(zone) ? 'Cheap' : s === 'high' && isGreed(zone) ? 'Expensive' : null;
 
 // F&G of the coin/BTC candles: cfgi's own signals and combine(), with the USD-only and market-wide signals left empty
 function moodBtc(B, tf) { const X = Object.assign({}, B, { v: B.c.map(() => 0) }), S = CF.signals(X, F.tf[tf], {}); S.volume = S.volume.map(() => null);
@@ -50,9 +57,8 @@ function replay(D, W1) {
   for (let i = 0; i < D.c.length; i++) {
     const T = D.t[i] + DAY; while (k + 1 < W1.length && W1[k + 1][0] + WEEK <= T) k++;
     if (k < 0 || W1[k][1] == null || T - (W1[k][0] + WEEK) >= WEEK) continue;
-    const V = {}; for (const [key, n] of Object.entries(CFG.periods)) V[key] = versus(D.c, i, n, D.c[i]);
-    if (CFG.agree.some(a => !V[a])) continue;
-    const s = side(V, CFG.agree); out.push({ i, t: D.t[i], side: s, label: label(s, CF.zone(W1[k][1], F.zones)), dir: st[i] });
+    const v = versus(D, i + 1, CFG.periods[CFG.rule], D.c[i], null); if (!v) continue;
+    const s = side(v); out.push({ i, t: D.t[i], side: s, label: label(s, CF.zone(W1[k][1], F.zones)), dir: st[i] });
   }
   return out;
 }
@@ -63,8 +69,8 @@ function backtest(D, R) {
     return r; };
   const cut = Date.parse(CFG.split) / 1000;
   const rows = f => [stat('Cheap', x => x.label === 'Cheap' && f(x)), stat('Cheap, 1D bullish', x => x.label === 'Cheap' && x.dir > 0 && f(x)),
-    stat('Cheaper, no fear', x => x.side === 'Cheaper' && !x.label && f(x)), stat('Expensive', x => x.label === 'Expensive' && f(x)),
-    stat('Expensive, 1D bearish', x => x.label === 'Expensive' && x.dir < 0 && f(x)), stat('More expensive, no greed', x => x.side === 'More expensive' && !x.label && f(x)), stat('All days', f)];
+    stat('Near lowest, no fear', x => x.side === 'low' && !x.label && f(x)), stat('Expensive', x => x.label === 'Expensive' && f(x)),
+    stat('Expensive, 1D bearish', x => x.label === 'Expensive' && x.dir < 0 && f(x)), stat('Near highest, no greed', x => x.side === 'high' && !x.label && f(x)), stat('All days', f)];
   return { from: R[0].t, split: cut, rows: rows(() => true), before: rows(x => x.t < cut), since: rows(x => x.t >= cut) };
 }
 
@@ -80,9 +86,11 @@ function one(md, sym) {
   const U = readCsv(f(sym + 'USDT', '1D')), B = CF.extendDaily(null, readCsv(f(sym + 'BTC', '4H')));
   const H = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'btc-valuation', 'cfgi', sym + '.json'), 'utf8'));
   const mk = (D, live, W1, D1) => { const V = {}, end = D.t.filter(t => t < Math.floor(live.t / DAY) * DAY).length;   // days closed before the live candle's day
-    for (const [k, n] of Object.entries(CFG.periods)) V[k] = versus(D.c, end, n, live.c);
-    const s = side(V, CFG.agree), w = mood(W1); return { price: live.c, t: live.t, periods: V, side: s, mood: { '1W': w, '1D': mood(D1) }, label: label(s, w.zone), backtest: backtest(D, replay(D, W1)) }; };
-  const last = s => { const X = readCsv(f(s, '1H')), i = X.t.length - 1; return { t: X.t[i], c: X.c[i] }; };
+    for (const [k, n] of Object.entries(CFG.periods)) V[k] = versus(D, end, n, live.c, live.day);
+    const s = side(V[CFG.rule]), w = mood(W1); return { price: live.c, t: live.t, periods: V, side: s, mood: { '1W': w, '1D': mood(D1) }, label: label(s, w.zone), backtest: backtest(D, replay(D, W1)) }; };
+  // the last closed 1H candle, and the low and high of its day so far
+  const last = s => { const X = readCsv(f(s, '1H')), i = X.t.length - 1, d = Math.floor(X.t[i] / DAY) * DAY, I = X.t.map((t, j) => j).filter(j => X.t[j] >= d);
+    return { t: X.t[i], c: X.c[i], day: { t: d, l: Math.min(...I.map(j => X.l[j])), h: Math.max(...I.map(j => X.h[j])) } }; };
   return { usd: Object.assign(mk(U, last(sym + 'USDT'), H['1W'].hist, H['1D'].hist), { structure: structure('data.json', sym, false) }),
     btc: Object.assign(mk(B, last(sym + 'BTC'), moodBtc(CF.toWeek(B), '1W'), moodBtc(B, '1D')), { structure: structure('btc-valuation/data.json', sym, true) }) };
 }
@@ -93,7 +101,7 @@ if (require.main === module) {
   const MD = path.resolve(process.argv[2] || 'md'), OUT = path.join(ROOT, 'public', 'btc-valuation', 'value.json'), coins = {};
   let old = {}; try { old = JSON.parse(fs.readFileSync(OUT, 'utf8')).coins || {}; } catch (e) { /* first build */ }
   for (const s of CFG.coins) try { coins[s] = one(MD, s); } catch (e) { console.error('::warning::Value reading ' + s + ': ' + e.message + '; last good reading kept.'); if (old[s]) coins[s] = old[s]; }
-  fs.writeFileSync(OUT, JSON.stringify({ about: 'Cheap / expensive reading, see build/value.js', periods: CFG.periods, agree: CFG.agree, zones: F.zones, horizons: CFG.horizons, coins }));
+  fs.writeFileSync(OUT, JSON.stringify({ about: 'Cheap / expensive reading, see build/value.js', periods: CFG.periods, rule: CFG.rule, near: CFG.near, zones: F.zones, horizons: CFG.horizons, coins }));
   for (const [s, x] of Object.entries(coins)) for (const k of ['usd', 'btc']) { const v = x[k]; console.log(`Value ${s} ${k}: ${v.side}, 1W F&G ${v.mood['1W'].score} ${v.mood['1W'].zone}, label ${v.label || 'none'}; ` +
-    Object.entries(v.periods).map(([p, q]) => p + ' ' + (q ? q.pct.toFixed(1) + '% (' + q.below + '/' + q.n + ' lower)' : '-')).join(', ')); }
+    Object.entries(v.periods).map(([p, q]) => p + ' ' + (q ? '+' + q.above.toFixed(1) + '% from low, -' + q.below.toFixed(1) + '% from high, pos ' + q.pos.toFixed(0) : '-')).join(', ')); }
 }
