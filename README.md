@@ -42,6 +42,11 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   level in `gauges/<ID>.json` and is not inverted, so on USDT.D, USDC.D and USDT.D+USDC.D a high RSI goes with fear.
 - **Market now, in words** (22 Dec 2026, below Regime history): `ggNow()` in the page writes the read from `gauges.json` and the gauge histories, so it
   changes with every build. The Risk 25 / 75 test it quotes is `regime.<tf>.bt.level_rows` (all history) and `level_recent` (from 2022) from build/gauges.js.
+- **Cheap / expensive reading** (23 Dec 2026, Structure tab, trial on ETH only): `build/value.js` compares the price with the lowest and highest price
+  of the last 1 month, 6 months, 1 year and 2 years, in dollars and against BTC. **Cheap** = in the bottom 25% of the 1-year lowest-to-highest range and
+  the weekly Fear & Greed in fear; **Expensive** = in the top 25% with greed. Structure is shown beside it as Bullish / Bearish from the coin's side and is
+  not part of the label. Against BTC the mood is the same method run on ETH/BTC candles. Settings `config/valuation.json` `value` (add a coin to
+  `coins` to extend it); output `public/btc-valuation/value.json`; past record recomputed on every build; `tests/value.js`.
 - **Stocks & Metals** (22 Dec 2026, `#stocks`): `build/stocks.js` gives the S&P 500, gold, silver (Market-Data `tv/`) and 18 shares (repo
   stock-data, newest file wins) the same Fear & Greed as the coins on **1D and 1W**, on the same page code as `#altfg` (`cfUse()` swaps the
   data). Differences: windows in trading days (252 a year), Monday-Friday weeks, Dominance becomes Strength (vs the S&P 500 or gold), and no
