@@ -7,8 +7,10 @@
    Two sides, each judged on its own: `usd` = the coin in dollars, `btc` = the coin priced in BTC. ETH uses Binance's own
    ETHBTC candles; the others are <coin>USDT / BTCUSDT candle by candle (4H, 1D before 4H starts), closes exact, lows and highs
    estimated (config `estimator`). Checked on ETH: the place in the 1-year range is within 0.4 points of the real pair (median).
-     1 Value      how far the price is above the lowest and below the highest price (candle lows and highs) of the last 1 month,
-                  6 months, 1 year and 2 years, today so far included. (Owner, 23 Dec 2026: "i don't want middle i want compared
+     1 Value      how far the price is above the lowest and below the highest price (candle lows and highs) of the last 6 months,
+                  1, 2, 3 and 4 years, today so far included (owner, 23 Dec 2026: "6 month/1yr/2/yr/3 yr/4 yr", "for crypto 1 month
+                  is nothing"). A period the coin's prices do not fully cover is left empty. Days before Binance listed a coin come from
+                  another exchange where Market-Data has it (config `older`); they count for the periods only, not for mood or backtest. (Owner, 23 Dec 2026: "i don't want middle i want compared
                   with lowest because crypto is volatile & it can go back to lower any".)
                   `pos` = place between the two: 0 = at the lowest, 100 = at the highest.
      2 Mood       weekly Fear & Greed. usd: the coin's own 1W score on the Alt Fear & Greed tab. btc: the same signals, weights
@@ -106,6 +108,16 @@ function inBtc(md, sym, U, BTC) {
 // the last closed 1H candle, and the low and high of its day so far
 function live(X) { const i = X.t.length - 1, d = Math.floor(X.t[i] / DAY) * DAY, I = X.t.map((t, j) => j).filter(j => X.t[j] >= d);
   return { t: X.t[i], c: X.c[i], day: { t: d, l: Math.min(...I.map(j => X.l[j])), h: Math.max(...I.map(j => X.h[j])) } }; }
+// the coin's daily candles with the days before its Binance listing put in front, from another exchange; { D, from } (from = null: Binance only)
+// a day that exchange has no candle for (RENDER's rename, 16-25 Jul 2024) stays at the last close, so it cannot set a low or high
+function older(md, sym, U) { const id = (CFG.older || {})[sym], f = id && path.join(md, 'data', 'tv', id + '_1D.csv'); if (!f || !fs.existsSync(f)) return { D: U, from: null };
+  const X = readCsv(f), at = new Map(X.t.map((t, i) => [t, i])), D = { t: [], o: [], h: [], l: [], c: [], v: [] }; let c = null;
+  for (let t = X.t[0]; t < U.t[0]; t += DAY) { const i = at.get(t), r = i == null ? [t, c, c, c, c, 0] : [t, X.o[i], X.h[i], X.l[i], X.c[i], X.v[i]]; c = r[4]; ['t', 'o', 'h', 'l', 'c', 'v'].forEach((k, j) => D[k].push(r[j])); }
+  if (!D.t.length) return { D: U, from: null };
+  for (const k of Object.keys(D)) D[k] = D[k].concat(U[k]); return { D, from: { ex: id.split('_')[0], until: U.t[0] } }; }
+// B with the days of D (dollars, longer) before B starts put in front, priced in BTC
+function olderBtc(B, D, BTC, from) { if (!from) return B; const R = ratio(D, BTC['1D'], VCFG.estimator.w), n = R.t.findIndex(t => t >= B.t[0]), o = {};
+  for (const k of ['t', 'o', 'h', 'l', 'c', 'v']) o[k] = (R[k] || R.c.map(() => 0)).slice(0, n).concat(B[k] || []); return o; }
 const loadBtc = md => Object.fromEntries(['1H', '4H', '1D'].map(tf => [tf, readCsv(file(md, 'BTCUSDT', tf))]));
 
 // one coin: { usd, btc } for the page, and its past days for the pooled record
@@ -113,18 +125,19 @@ function one(md, sym, BTC) {
   const U = readCsv(file(md, sym + 'USDT', '1D')), B = inBtc(md, sym, U, BTC), U1 = readCsv(file(md, sym + 'USDT', '1H'));
   const real = file(md, sym + 'BTC', '1H'), B1 = fs.existsSync(real) ? readCsv(real) : ratio(U1, BTC['1H'], VCFG.estimator.w);
   let H = { '1W': { hist: [] }, '1D': { hist: [] } }; const hf = path.join(ROOT, 'public', 'btc-valuation', 'cfgi', sym + '.json'); if (fs.existsSync(hf)) H = JSON.parse(fs.readFileSync(hf, 'utf8'));
-  const mk = (D, now, W1, D1, st) => { const V = {}, end = D.t.filter(t => t < now.day.t).length;   // days closed before the live candle's day
-    for (const [k, n] of Object.entries(CFG.periods)) V[k] = versus(D, end, n, now.c, now.day);
+  const old = older(md, sym, U), BL = olderBtc(B, old.D, BTC, old.from);
+  const mk = (D, now, W1, D1, st, P) => { const V = {}, end = P.t.filter(t => t < now.day.t).length;   // days closed before the live candle's day
+    for (const [k, n] of Object.entries(CFG.periods)) V[k] = versus(P, end, n, now.c, now.day);
     const m = { '1W': mood(W1), '1D': mood(D1) }, tf = m['1W'].score == null ? '1D' : '1W', s = side(V[CFG.rule]), R = tf === '1W' ? replay(D, W1) : replay(D, D1, DAY);
-    return { x: { price: now.c, t: now.t, days: end, periods: V, side: s, mood: m, mood_tf: tf, label: label(s, m[tf].zone), structure: st, backtest: backtest(D, R) }, R, D }; };
-  const u = mk(U, live(U1), H['1W'].hist, H['1D'].hist, structure('data.json', sym, false));
-  const b = mk(B, live(B1), moodBtc(CF.toWeek(B), '1W'), moodBtc(B, '1D'), structure('btc-valuation/data.json', sym, true));
+    return { x: { price: now.c, t: now.t, days: end, first: P.t[0], older: old.from, periods: V, side: s, mood: m, mood_tf: tf, label: label(s, m[tf].zone), structure: st, backtest: backtest(D, R) }, R, D }; };
+  const u = mk(U, live(U1), H['1W'].hist, H['1D'].hist, structure('data.json', sym, false), old.D);
+  const b = mk(B, live(B1), moodBtc(CF.toWeek(B), '1W'), moodBtc(B, '1D'), structure('btc-valuation/data.json', sym, true), BL);
   const past = [], h = CFG.horizons[CFG.horizons.length - 1], bt = new Map(b.R.map(r => [r.t, r])), fw = (D, i) => i + h < D.c.length ? (D.c[i + h] / D.c[i] - 1) * 100 : null;
   if (u.x.mood_tf === '1W' && b.x.mood_tf === '1W') for (const r of u.R) { const q = bt.get(r.t); if (q) past.push({ sym, i: r.i, t: r.t, u: r.label, b: q.label, dir: r.dir, fu: fw(U, r.i), fb: fw(B, q.i) }); }
   return { usd: u.x, btc: b.x, past };
 }
 
-module.exports = { versus, side, label, moodBtc, replay, readCsv, one, inBtc, loadBtc, CFG };
+module.exports = { versus, side, label, moodBtc, replay, readCsv, one, inBtc, loadBtc, older, CFG };
 
 if (require.main === module) {
   const MD = path.resolve(process.argv[2] || 'md'), OUT = path.join(ROOT, 'public', 'btc-valuation', 'value.json'), coins = {};

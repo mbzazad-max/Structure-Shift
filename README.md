@@ -43,9 +43,10 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
 - **Market now, in words** (22 Dec 2026, below Regime history): `ggNow()` in the page writes the read from `gauges.json` and the gauge histories, so it
   changes with every build. The Risk 25 / 75 test it quotes is `regime.<tf>.bt.level_rows` (all history) and `level_recent` (from 2022) from build/gauges.js.
 - **Cheap / expensive reading** (23 Dec 2026, Structure tab, every coin; ETH trial first): `build/value.js` compares the price with the lowest and highest price
-  of the last 1 month, 6 months, 1 year and 2 years, in dollars and against BTC. **Cheap** = in the bottom 25% of the 1-year lowest-to-highest range and
+  of the last 6 months and 1, 2, 3 and 4 years, in dollars and against BTC. **Cheap** = in the bottom 25% of the 1-year lowest-to-highest range and
   the weekly Fear & Greed in fear; **Expensive** = in the top 25% with greed. Structure is shown beside it as Bullish / Bearish from the coin's side and is
   not part of the label. Against BTC the mood is the same method run on coin/BTC candles (ETH: Binance's own pair; others: coin USDT ÷ BTCUSDT).
+  Days before Binance listed GRAM, HYPE, ONDO, RENDER and TAO come from OKX, KuCoin or Gate (frozen files in Market-Data `data/tv`, setting `older`), for the periods only; a period the prices do not cover is left empty.
   A coin too new for a weekly score uses its daily one; under a year of candles = no label. The boxes, filters and sort on the tab use these labels, not the old score. Settings `config/valuation.json` `value`; output `public/btc-valuation/value.json`; past record recomputed on every build; `tests/value.js`.
 - **Stocks & Metals** (22 Dec 2026, `#stocks`): `build/stocks.js` gives the S&P 500, gold, silver (Market-Data `tv/`) and 18 shares (repo
   stock-data, newest file wins) the same Fear & Greed as the coins on **1D and 1W**, on the same page code as `#altfg` (`cfUse()` swaps the
