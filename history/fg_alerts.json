@@ -9,7 +9,7 @@
    "armed": true
   },
   "gauges:USDT.D|1D|above75": {
-   "t": 1797811200,
+   "t": 1797897600,
    "armed": true
   },
   "gauges:USDT.D|1W|above75": {
@@ -17,7 +17,7 @@
    "armed": true
   },
   "gauges:USDT.D+USDC.D|1D|above75": {
-   "t": 1797811200,
+   "t": 1797897600,
    "armed": true
   },
   "gauges:USDT.D+USDC.D|1W|above75": {
@@ -25,7 +25,7 @@
    "armed": true
   },
   "gauges:USDT.D|1D|below25": {
-   "t": 1797811200,
+   "t": 1797897600,
    "armed": true
   },
   "gauges:USDT.D|1W|below25": {
@@ -33,7 +33,7 @@
    "armed": false
   },
   "gauges:USDT.D+USDC.D|1D|below25": {
-   "t": 1797811200,
+   "t": 1797897600,
    "armed": true
   },
   "gauges:USDT.D+USDC.D|1W|below25": {
