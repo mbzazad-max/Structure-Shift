@@ -26,6 +26,13 @@ for (const s of PAIRS) { const X = doc.coins[s]; ok(X, s + ': missing'); if (!X)
   // Binance's own candles: the coin in dollars, and ETH against BTC
   const own = fs.existsSync(path.join(MD, 'data', 'binance', s + 'BTC_4H.csv')), H1 = { usd: f('USDT', '1H') }, DD = { usd: f('USDT', '1D') };
   if (own) { H1.btc = f('BTC', '1H'); DD.btc = f('BTC', '4H'); }
+  // days before the Binance listing come from another exchange; they must stop where Binance starts
+  const id = (V.CFG.older || {})[s], of = id && path.join(MD, 'data', 'tv', id + '_1D.csv');
+  if (id && fs.existsSync(of)) { const O = V.readCsv(of), t0 = DD.usd.t[0], n = O.t.findIndex(t => t >= t0), M = {}, at = new Map(O.t.map((t, i) => [t, i]));
+    const gap = DD.usd.t.map((t, i) => at.has(t) ? Math.abs(O.c[at.get(t)] / DD.usd.c[i] - 1) : 0); ok(Math.max(...gap) < 0.02, s + ': ' + id + ' closes differ from Binance by over 2%');
+    ok(X.usd.older && X.usd.older.until === t0 && X.btc.older && X.usd.first === O.t[0], s + ': older prices not used, or not stated');
+    for (const k of ['t', 'o', 'h', 'l', 'c', 'v']) M[k] = O[k].slice(0, n).concat(DD.usd[k]); DD.usd = M; }
+  else ok(!X.usd.older, s + ': older prices stated but not there');
   for (const k of Object.keys(DD)) { const day = Math.floor(X[k].t / DAY) * DAY;
     for (const [p, n] of Object.entries(doc.periods)) { let lo = Infinity, hi = 0;
       for (const [Q, a, b] of [[DD[k], day - n * DAY, day], [H1[k], day, X[k].t + 1]]) Q.t.forEach((t, i) => { if (t >= a && t < b) { lo = Math.min(lo, Q.l[i]); hi = Math.max(hi, Q.h[i]); } });
