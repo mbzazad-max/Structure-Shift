@@ -9,35 +9,35 @@
    "armed": true
   },
   "gauges:USDT.D|1D|above75": {
-   "t": 1798243200,
+   "t": 1798329600,
    "armed": true
   },
   "gauges:USDT.D|1W|above75": {
-   "t": 1797206400,
+   "t": 1797811200,
    "armed": true
   },
   "gauges:USDT.D+USDC.D|1D|above75": {
-   "t": 1798243200,
+   "t": 1798329600,
    "armed": true
   },
   "gauges:USDT.D+USDC.D|1W|above75": {
-   "t": 1797206400,
+   "t": 1797811200,
    "armed": true
   },
   "gauges:USDT.D|1D|below25": {
-   "t": 1798243200,
+   "t": 1798329600,
    "armed": true
   },
   "gauges:USDT.D|1W|below25": {
-   "t": 1797206400,
+   "t": 1797811200,
    "armed": false
   },
   "gauges:USDT.D+USDC.D|1D|below25": {
-   "t": 1798243200,
+   "t": 1798329600,
    "armed": true
   },
   "gauges:USDT.D+USDC.D|1W|below25": {
-   "t": 1797206400,
+   "t": 1797811200,
    "armed": false
   }
  },
