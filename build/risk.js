@@ -67,13 +67,50 @@ function firstLow(H) {
   H.forEach((h, i) => { if (h[1] >= lim) return; if (h[0] - last > 90 * DAY) { const w = H.slice(i, i + 366), y = H[i + 365]; o.push({ t: h[0], price: h[2], fall: round((Math.min(...w.map(r => r[2])) / h[2] - 1) * 100, 0), year: y ? round((y[2] / h[2] - 1) * 100, 0) : null }); } last = h[0]; });
   return o;
 }
+/* Short-term risk 0 to 1 for local bottoms (29 Dec 2026, under test, not proven): the mean rank within the last 365 days, today included, of
+   the gap to the 50-day average, RSI(14) and the distance from the highest close of 60 days. Under 0.1 = Low.
+   Market type = Dip Buy's vote: close over the 200-day SMA, that SMA higher than 30 days ago, close over last year's last close; 2 or 3 = bull.
+   Bull sign: first close under 0.1, re-armed once the score is over 0.5. Bear sign: after a Low, the first close 10% over the 30-day lowest close.
+   Every sign uses only prices known at its close. */
+function short(X) {
+  const K = CFG.short, c = X.map(r => r[1]), n = c.length, nul = () => new Array(n).fill(null);
+  const sma = w => { let s = 0; return c.map((v, i) => { s += v; if (i >= w) s -= c[i - w]; return i >= w - 1 ? s / w : null; }); };
+  const ext = (w, f) => c.map((v, i) => i >= w - 1 ? f(...c.slice(i - w + 1, i + 1)) : null);
+  const m50 = sma(K.sma), hi = ext(K.high, Math.max), lo = ext(K.low_days, Math.min), m200 = sma(K.vote.sma), rsi = nul();
+  let u = null, d = null; for (let i = 1; i < n; i++) { const x = c[i] - c[i - 1], a = Math.max(x, 0), b = Math.max(-x, 0); u = u === null ? a : u + (a - u) / K.rsi; d = d === null ? b : d + (b - d) / K.rsi; rsi[i] = d ? 100 - 100 / (1 + u / d) : 100; }
+  const parts = [c.map((v, i) => m50[i] ? Math.log(v / m50[i]) : null), rsi, c.map((v, i) => hi[i] ? Math.log(v / hi[i]) : null)];
+  const rank = (a, i) => { if (i < K.window || a[i - K.window + 1] === null) return null; let below = 0, same = 0; for (let j = i - K.window + 1; j <= i; j++) { if (a[j] < a[i]) below++; else if (a[j] === a[i]) same++; } return (below + (same + 1) / 2) / K.window; };
+  const from = X.findIndex(r => r[0] >= sec(K.from)), S = nul(), P = nul(), bull = nul(), yearEnd = {}, yr = X.map(r => new Date(r[0] * 1000).getUTCFullYear());
+  yr.forEach((y, i) => { yearEnd[y] = c[i]; });
+  for (let i = from; i < n; i++) { P[i] = parts.map(a => rank(a, i)); S[i] = (P[i][0] + P[i][1] + P[i][2]) / 3;
+    bull[i] = (c[i] > m200[i]) + (m200[i] > m200[i - K.vote.slope]) + (c[i] > yearEnd[yr[i] - 1]) >= K.vote.bull; }
+  const signs = []; let armed = true, used = true, seen = false, low = null;
+  for (let i = from; i < n; i++) {
+    if (S[i] > K.rearm) armed = true;
+    if (armed && S[i] < K.low) { armed = false; if (bull[i]) signs.push([i, 'bull']); }
+    if (c[i] === lo[i]) { low = c[i]; used = false; }
+    if (S[i] < K.low) seen = true;
+    if (!used && seen && c[i] >= low * (1 + K.bounce)) { used = true; seen = false; if (!bull[i]) signs.push([i, 'bear']); }
+  }
+  // +target or -target first on daily closes within max_days: 1, 0 or null (not decided)
+  const first = i => { for (let j = i + 1; j < Math.min(n, i + 1 + K.max_days); j++) { const r = c[j] / c[i] - 1; if (r >= K.target) return 1; if (r <= -K.target) return 0; } return null; };
+  const rate = a => { const f = a.map(first).filter(x => x !== null); return { n: a.length, scored: f.length, hit: f.length ? round(f.reduce((s, x) => s + x, 0) / f.length * 100, 0) : null }; };
+  const all = [...Array(n - from).keys()].map(k => k + from), pick = g => signs.filter(s => s[1] === g).map(s => s[0]), e = n - 1;
+  return { S, bull, signs, out: { risk: round(S[e], 3), low: K.low, parts: P[e].map(x => round(x, 3)), bull: bull[e], vote: [c[e] > m200[e], m200[e] > m200[e - K.vote.slope], c[e] > yearEnd[yr[e] - 1]], since: X[(() => { let i = e; while (i > from && bull[i - 1] === bull[e]) i--; return i; })()][0],
+    // what gives the next sign, if the market type stays the same
+    next: bull[e] ? { wait: armed ? 'low' : 'rearm' } : !used && seen ? { wait: 'bounce', price: round(low * (1 + K.bounce), 0) } : { wait: used ? 'newlow' : 'low' },
+    ago: Object.fromEntries([7, 30, 90].map(k => [k, round(S[e - k], 3)])), from: K.from, per_year: round(signs.length / ((n - from) / 365.25), 1), unseen_from: K.unseen_from,
+    record: ['bull', 'bear'].map(g => ({ type: g, ...rate(pick(g)), any: rate(all.filter(i => bull[i] === (g === 'bull'))).hit })), unseen: rate(signs.filter(s => X[s[0]][0] >= sec(K.unseen_from)).map(s => s[0])),
+    signs: signs.map(([i, g]) => { const w = c.slice(i + 1, i + 31); return { t: X[i][0], price: round(c[i], 2), type: g, result: first(i), worst: w.length ? round(Math.min(0, Math.min(...w) / c[i] - 1) * 100, 0) : null, full: w.length === 30 }; }),
+    hist: all.map(i => [X[i][0], round(S[i], 3), bull[i] ? 1 : 0]) } };
+}
 function build(X) {
   const { H, L } = score(X), h = H.at(-1);
   return { t: h[0], price: h[2], risk: round(h[1], 3), zone: zone(h[1]), trend: round(h[3], 3), stretch: round(h[4], 3), avg: round(averages(X).at(-1), 0),
     ago: Object.fromEntries([30, 90, 365].map(n => [n, round(H[H.length - 1 - n][1], 3)])), zones: CFG.zones, levels: CFG.levels.map(l => [l, round(priceAt(X, L, l), 0)]),
-    sign_from: CFG.sign_from, record: record(H), first_low: firstLow(H), money_test: CFG.money_test, hist: H.map(r => [r[0], round(r[1], 3), +r[2].toPrecision(7)]) };
+    sign_from: CFG.sign_from, record: record(H), first_low: firstLow(H), money_test: CFG.money_test, short: short(X).out, hist: H.map(r => [r[0], round(r[1], 3), +r[2].toPrecision(7)]) };
 }
-module.exports = { CFG, load, qline, score, priceAt, zone, record, firstLow, build };
+module.exports = { CFG, load, qline, score, priceAt, zone, record, firstLow, short, build };
 if (require.main === module) {
   try { const D = build(load(path.resolve(process.argv[2]))); fs.writeFileSync(OUT, JSON.stringify(D)); console.log(`BTC risk ${D.risk} (${D.zone}) at ${D.price}, ${D.hist.length} days`); }
   catch (e) { console.log('::warning::BTC risk level not rebuilt, last good reading kept: ' + e.message); if (!fs.existsSync(OUT)) process.exit(1); }

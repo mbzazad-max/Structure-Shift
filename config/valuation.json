@@ -1267,6 +1267,26 @@
   "split": "2024-01-01"
  },
  "risk": {
+  "short": {
+   "_about": "Short-term BTC risk (owner request 29 Dec 2026: local bottoms 3-4 times a year, for bull and bear; added marked not proven). Study: knowledge/claude/BTC Short-Term Risk Study.md.",
+   "window": 365,
+   "sma": 50,
+   "rsi": 14,
+   "high": 60,
+   "low": 0.1,
+   "rearm": 0.5,
+   "bounce": 0.1,
+   "low_days": 30,
+   "vote": {
+    "sma": 200,
+    "slope": 30,
+    "bull": 2
+   },
+   "from": "2014-01-01",
+   "target": 0.1,
+   "max_days": 180,
+   "unseen_from": "2026-12-29"
+  },
   "_about": "BTC risk level 0 to 1, the #risk tab (owner request 29 Dec 2026, in the style of Benjamin Cowen's private metric; own formula). See build/risk.js. Study: Trading project knowledge/claude/BTC Risk Level Study.md.",
   "series": "binance/BTCUSDT",
   "early": "config/btc_early.csv",

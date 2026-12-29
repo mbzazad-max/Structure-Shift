@@ -746,7 +746,7 @@ function cfgiPanel(){const L=['MARKET','BTC',...ORDER.filter(x=>x!=='BTC')];
   <div class="cfgigrid">${L.map(s=>`<div class="xsec" data-cfgi="${esc(s==='MARKET'?'MARKET CRYPTO WHOLE':s)}"><h3>${s==='MARKET'?'Whole crypto market':!COINS[s]?esc(s):`<a href="#${esc(s)}" data-go="${esc(s)}">${esc(s)}</a>`}</h3>${cfgiFrame(s,'CFGI '+(s==='MARKET'?'crypto market':s)+' Fear and Greed')}</div>`).join('')}</div>`}
 function renderStk(){cfUse(CFV.stk);return cfgiOurs()}
 /* ---------- BTC risk level, #risk (risk.json from build/risk.js, added 29 Dec 2026) ---------- */
-let RK=null,rkLoading=false,RKR=0;   /* RKR: 0 = all years, 365 = last 12 months, else a calendar year */
+let RK=null,rkLoading=false,RKV='long',RKR=0;   /* RKR: 0 = all years, 365 = last 12 months, else a calendar year */
 async function loadRk(){if(RK||rkLoading)return;rkLoading=true;try{const r=await fetch('risk.json',{cache:'no-store'});RK=await r.json()}catch(e){RK={err:1}}if(location.hash==='#risk')render()}
 const RKZ={'Low':'zEF','Below middle':'zF','Middle':'zN','High':'zEG'},rkZone=v=>{let z=RK.zones[0][1];for(const [a,n] of RK.zones)if(v>=a)z=n;return z};
 const rkUsd=v=>'$'+Math.round(v).toLocaleString('en-US'),rk0=x=>x==null?'–':(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(0)+'%';
@@ -768,15 +768,60 @@ function rkChart(){const H=RK.hist,[i0,i1]=RKR?rgCut(H,RKR):[0,H.length],step=Ma
    ${Object.entries(segs).map(([c,d])=>`<path d="${d.join('')}" fill="none" stroke="var(--${c})" stroke-width="2" stroke-linecap="round"/>`).join('')}
    <line id="rkcur" x1="0" x2="0" y1="${t}" y2="${Ht-b}" stroke="var(--ink)" opacity="0"/>
   </svg><div class="tip" id="rktip">Hover or tap the chart for a day's reading. Green band = Low (under ${RK.zones[1][0]}), red band = High (${RK.zones[3][0]} and above).</div></div>`}
-function rkTip(ev){const sv=$('rksvg');if(!sv||!RK||!RK.hist)return;const R=sv.getBoundingClientRect(),W=+sv.dataset.w,{l,r}=RKG,x0=+sv.dataset.x0,x1=+sv.dataset.x1,vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;
+function rkTip(ev){const sv=$('rksvg');if(!sv||!RK||!RK.hist)return;if(RKV==='short'&&RK.short)return rkShortTip(ev,sv);const R=sv.getBoundingClientRect(),W=+sv.dataset.w,{l,r}=RKG,x0=+sv.dataset.x0,x1=+sv.dataset.x1,vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;
   const H=RK.hist,ts=x0+(vx-l)/(W-l-r)*(x1-x0),h=H[Math.max(0,Math.min(H.length-1,Math.round((ts-H[0][0])/86400)))],x=l+(h[0]-x0)/(x1-x0)*(W-l-r),c=$('rkcur');
   c.setAttribute('x1',x);c.setAttribute('x2',x);c.setAttribute('opacity','.5');const z=rkZone(h[1]);$('rktip').innerHTML=`${dU(h[0])} · risk <b class="${RKZ[z]}">${h[1].toFixed(2)} ${z}</b> · BTC close ${rkUsd(h[2])}`}
+/* the two readings, and the switch between them */
+function rkHead(){const D=RK,S=D.short;return `<h2>BTC risk level</h2>${S?`<div class="chips" role="group" aria-label="Which risk">${[['long',`Long term ${D.risk.toFixed(2)}`],['short',`Short term ${S.risk.toFixed(2)} · not proven`]].map(([k,l])=>`<button class="chip" type="button" data-rkv="${k}" aria-pressed="${RKV===k}">${l}</button>`).join('')}</div>`:''}`}
+/* Short-term risk for local bottoms (risk.json "short", build/risk.js short(), added 29 Dec 2026). Under test. */
+const RKS={bull:['var(--acc)','Bull-market sign'],bear:['var(--rng)','Bear-market sign']};
+const rkMark=(g,x,y,k=6)=>g==='bull'?`<path d="M${x} ${y-k}L${x+k} ${y+k*.8}L${x-k} ${y+k*.8}Z" fill="${RKS.bull[0]}" stroke="var(--panel)" stroke-width="1.5"/>`:`<circle cx="${x}" cy="${y}" r="${k-.5}" fill="${RKS.bear[0]}" stroke="var(--panel)" stroke-width="1.5"/>`;
+/* [time, short risk, bull 1/0, close] of the days shown */
+function rkShortDays(){const H=RK.short.hist,o=RK.hist.length-H.length,A=H.map((h,i)=>[h[0],h[1],h[2],RK.hist[i+o][2]]);const [a,b]=RKR?rgCut(A,RKR):[0,A.length];return a<b?A.slice(a,b):A}
+function rkShortChart(){const S=RK.short,D=rkShortDays(),step=Math.max(1,Math.floor(D.length/1300)),P=D.filter((h,i)=>(D.length-1-i)%step===0),W=innerWidth<700?460:900,Hp=innerWidth<700?230:240,Hs=110,gap=14,{l,r,t,b}=RKG,Ht=t+Hp+gap+Hs+b,x0=P[0][0],x1=P[P.length-1][0];
+  const X=v=>l+(v-x0)/(x1-x0)*(W-l-r),lp=P.map(h=>Math.log(h[3])),lo=Math.min(...lp),hi=Math.max(...lp),YP=v=>t+8+(hi-Math.log(v))/((hi-lo)||1)*(Hp-16),Y=v=>t+Hp+gap+(1-v)*Hs;
+  let bear='',from=null;P.forEach((h,i)=>{if(!h[2]&&from===null)from=h[0];if(from!==null&&(h[2]||i===P.length-1)){bear+=`<rect x="${X(from).toFixed(1)}" y="${t}" width="${Math.max(.5,X(h[0])-X(from)).toFixed(1)}" height="${Hp+gap+Hs}" fill="var(--soft)"/>`;from=null}});
+  const ys=[...new Set(S.hist.map(h=>new Date(h[0]*1000).getUTCFullYear()))],xl=RKR?rgMonths(x0,x1,W):ys.filter(y=>W>600||y%2===0).map(y=>[Date.UTC(y,0,1)/1000,y]).filter(q=>q[0]>=x0);
+  const mk=S.signs.filter(q=>q.t>=x0&&q.t<=x1),path=(k,f)=>P.map((h,i)=>(i?'L':'M')+X(h[0]).toFixed(1)+' '+f(h[k]).toFixed(1)).join('');
+  const key=g=>`<span><svg viewBox="0 0 14 14" style="display:inline-block;width:14px;height:14px;vertical-align:-2px" aria-hidden="true">${rkMark(g,7,7)}</svg> ${RKS[g][1]}</span>`;
+  return `<div class="chart" id="rkchart"><div class="lg"><span><i style="background:var(--ink)"></i>BTC price (right, log)</span>${key('bull')}${key('bear')}<span><i style="background:var(--zF)"></i>Short-term risk (below)</span><span><i style="background:var(--soft);height:10px"></i>Bear market</span><span style="margin-left:auto"><select class="chip rgs" data-rkr="1" aria-label="Years shown">${[[0,'All years'],[365,'1Y'],...[...ys].reverse().map(y=>[y,y])].map(([v,n])=>`<option value="${v}"${RKR===v?' selected':''}>${n}</option>`).join('')}</select></span></div>
+  <svg viewBox="0 0 ${W} ${Ht}" id="rksvg" data-x0="${x0}" data-x1="${x1}" data-w="${W}" role="img" aria-label="BTC price with short-term signs, and the short-term risk below">
+   ${bear}
+   ${[lo,(lo+hi)/2,hi].map(v=>`<line x1="${l}" x2="${W-r}" y1="${YP(Math.exp(v))}" y2="${YP(Math.exp(v))}" stroke="var(--line)"/><text x="${W-r+6}" y="${YP(Math.exp(v))+4}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${MS.fmt(Math.exp(v))}</text>`).join('')}
+   ${[S.low,.5,1].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--${v===S.low?'zF':'line'})"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v.toFixed(1)}</text>`).join('')}
+   ${xl.map(([ts,n])=>`<text x="${X(ts)}" y="${Ht-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${n}</text>`).join('')}
+   <path d="${path(3,YP)}" fill="none" stroke="var(--ink)" stroke-width="1.5"/><path d="${path(1,Y)}" fill="none" stroke="var(--zF)" stroke-width="1.3"/>
+   ${mk.map(q=>rkMark(q.type,+X(q.t).toFixed(1),+YP(q.price).toFixed(1))).join('')}
+   <line id="rkcur" x1="0" x2="0" y1="${t}" y2="${Ht-b}" stroke="var(--ink)" opacity="0"/>
+  </svg><div class="tip" id="rktip">Hover or tap the chart for a day's reading. The line at ${S.low} marks Low.</div></div>`}
+function rkShortTip(ev,sv){const R=sv.getBoundingClientRect(),W=+sv.dataset.w,{l,r}=RKG,x0=+sv.dataset.x0,x1=+sv.dataset.x1,vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;
+  const H=RK.short.hist,i=Math.max(0,Math.min(H.length-1,Math.round((x0+(vx-l)/(W-l-r)*(x1-x0)-H[0][0])/86400))),h=H[i],px=RK.hist[RK.hist.length-H.length+i][2],x=l+(h[0]-x0)/(x1-x0)*(W-l-r),c=$('rkcur'),q=RK.short.signs.find(z=>z.t===h[0]);
+  c.setAttribute('x1',x);c.setAttribute('x2',x);c.setAttribute('opacity','.5');$('rktip').innerHTML=`${dU(h[0])} · short-term risk <b>${h[1].toFixed(2)}${h[1]<RK.short.low?' Low':''}</b> · ${h[2]?'bull':'bear'} market · BTC close ${rkUsd(px)}${q?` · <b>${RKS[q.type][1]}</b>`:''}`}
+function rkShort(){const S=RK.short,p=RK.price,L=S.signs[S.signs.length-1],isLow=S.risk<S.low,mt=S.bull?'Bull':'Bear',N=S.next;
+  const wait={low:S.bull?`a close with the score under ${S.low}`:`a Low reading, then a close 10% above the 30-day lowest close`,rearm:`the score to climb back over 0.5, then a new Low`,bounce:`a close at ${rkUsd(N.price||0)} or higher, 10% above the 30-day lowest close`,newlow:`a new 30-day lowest close with a Low reading, then a close 10% above it`}[N.wait];
+  const res=q=>q.result===1?'<span class="up">+10% first</span>':q.result===0?'<span class="dn">−10% first</span>':'<span class="muted">not yet</span>',U=S.unseen,wf=Math.min(...S.signs.map(q=>q.worst??0));
+  const part=(n,v,txt)=>`<div class="kv" style="grid-template-columns:minmax(0,1fr) auto"><dt>${n}</dt><dd class="num">${v.toFixed(2)}</dd></div>`;
+  return `<div class="note"><b>Under test, not proven.</b> This looks for local bottoms, about ${S.per_year} signs a year on average, with different rules for bull and bear markets. Both signs point to a possible bottom, never a top. In past prices the signs did only a little better than any day. Do not buy on it alone.</div>
+  <section class="fgtop">
+   <div class="card"><h3>Short-term risk now</h3><div><span class="fgnum ${isLow?'zEF':''}">${S.risk.toFixed(2)}</span> <span class="fgz ${isLow?'zEF':'muted'}">${isLow?'Low':'Not low'}</span></div>${fgBar(S.risk*100,[S.low*100])}<div class="cfrow small muted">${[7,30,90].map(n=>`<span>${n} days ago <b class="num">${S.ago[n].toFixed(2)}</b></span>`).join('')}</div>${part('Gap to the 50-day average',S.parts[0])}${part('RSI(14)',S.parts[1])}${part('Distance from the 60-day high',S.parts[2])}<div class="small muted">Each is ranked within the last 365 days: 0 = the lowest of the year.</div></div>
+   <div class="card"><h3>Market type</h3><div class="fgz ${S.bull?'up':'dn'}" style="font-size:24px">${mt} market</div><div class="small muted">Since ${dU(S.since)}. Bull needs 2 of these 3, the same check as Dip Buy:</div>${['Close above the 200-day average','200-day average higher than 30 days ago','BTC up for the year'].map((n,i)=>`<div class="small">${S.vote[i]?'<span class="up">✓</span>':'<span class="dn">✕</span>'} ${n}</div>`).join('')}</div>
+   <div class="card"><h3>Last sign</h3><div><b>${RKS[L.type][1]}</b>, ${dU(L.t)}</div><div class="num">${rkUsd(L.price)}</div><div class="small">BTC is ${rk0((p/L.price-1)*100)} since then. Result: ${res(L)}.</div><div class="small muted"><b>Next sign needs</b> ${wait}.</div></div>
+  </section>
+  ${rkShortChart()}
+  <section class="zones">
+   <div class="xsec" style="align-content:start"><h3>The two rules <small>the bear rule waits because first Lows came too early</small></h3><div class="xwrap"><table class="stab"><tbody><tr><td><b>Bull market</b></td><td>The first close with the score under ${S.low}. A new one needs the score back over 0.5 first.</td></tr><tr><td><b>Bear market</b></td><td>After a Low reading, the first close 10% above the 30-day lowest close. One for each low.</td></tr></tbody></table></div>
+    <h3>Record since ${S.from.slice(0,4)} <small>did BTC close +10% before −10%?</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Sign</th><th class="r">Signs</th><th class="r">+10% first</th><th class="r">Any day in that market</th></tr></thead><tbody>${S.record.map(q=>`<tr><td>${RKS[q.type][1]}</td><td class="r num">${q.n}</td><td class="r num">${q.hit}%</td><td class="r num">${q.any}%</td></tr>`).join('')}<tr class="wk"><td>New signs since ${dU(Date.parse(S.unseen_from)/1000)}</td><td class="r num">${U.n}</td><td class="r num">${U.hit==null?'–':U.hit+'%'}</td><td class="r">the real test</td></tr></tbody></table></div>
+    <div class="small muted"><b>Why it is not proven.</b> The bear rule was picked after comparing about 50 rules on these same prices. On 28 other coins the bear sign did worse than any day (43% against 53%, tested 29 Dec 2026). The worst 30 days after a sign was ${rk0(wf)}. Signs come unevenly: 7 in 2018, none in 2023.</div></div>
+   <div class="xsec" style="align-content:start"><h3>Latest signs <small>newest first; each new one sends an email</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Day</th><th>Market</th><th class="r">BTC price</th><th class="r">Result</th><th class="r">Worst in 30 days</th></tr></thead><tbody>${S.signs.slice(-14).reverse().map(q=>`<tr><td>${dU(q.t)}</td><td>${q.type==='bull'?'Bull':'Bear'}</td><td class="r num">${rkUsd(q.price)}</td><td class="r">${res(q)}</td><td class="r num">${q.worst==null?'–':rk0(q.worst)}${q.full?'':' so far'}</td></tr>`).join('')}</tbody></table></div></div>
+  </section>
+  <div style="height:16px"></div>`}
 function renderRisk(){if(!RK){loadRk();return '<div class="empty">Loading the BTC risk level…</div>'}if(RK.err||!RK.hist)return '<div class="empty">No BTC risk level yet.</div>';
   const D=RK,z=D.zone,cls=RKZ[z],M=D.money_test,low=D.record[0],lim=D.zones[1][0],F=D.first_low,deep=F.filter(f=>f.fall<=-30).length;
   const say={'Low':'BTC is cheap compared with its own history.','Below middle':'BTC is on the cheaper side of its own history.','Middle':'BTC is neither cheap nor hot compared with its own history.','High':'BTC is hot compared with its own history.'}[z];
   const chg=n=>`<span>${n===365?'1 year':n+' days'} ago <b class="num">${D.ago[n].toFixed(2)}</b></span>`,part=(n,v,txt)=>`<div class="mcell"><h3>${n}</h3><b class="num" style="font-size:24px">${v.toFixed(2)}</b>${fgBar(v*100)}<div class="small muted">${txt}</div></div>`;
   const up=D.levels.findIndex(x=>x[1]>D.price);
-  return `<h2>BTC risk level</h2>
+  if(RKV==='short'&&D.short)return rkHead()+rkShort();
+  return `${rkHead()}
   <div class="note">One number from 0 to 1 for where BTC sits in its own history: near 0 = cheap, near 1 = overheated. It is in the style of Benjamin Cowen's risk metric, with our own formula because his is private, so the numbers will not match his exactly. Updates after each closed day.</div>
   <section class="fgtop">
    <div class="card"><h3>Risk now</h3><div><span class="fgnum ${cls}">${D.risk.toFixed(2)}</span> <span class="fgz ${cls}">${z}</span></div>${fgBar(D.risk*100,D.zones.slice(1).map(x=>x[0]*100))}<div>${say}</div><div class="cfrow small muted">${[30,90,365].map(chg).join('')}</div><div class="small muted">Close of ${dU(D.t)}: ${rkUsd(D.price)}</div></div>
@@ -842,6 +887,7 @@ function pairFilter(){const q=PQ.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
   const c=$('pairn');if(c)c.textContent=q?(u?u+(u>1?' coins match':' coin matches'):'No coin on this tab starts with '+q):''}
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='pairq'){PQ=e.target.value;pairFilter()}});
 document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');if(tb){const k=tb.getAttribute('data-tab');if(k)location.hash=k;else{history.replaceState(null,'',location.pathname+location.search);render()}return}
+  const rv=e.target.closest('[data-rkv]');if(rv){RKV=rv.getAttribute('data-rkv');render();const b=document.querySelector(`[data-rkv="${RKV}"]`);if(b)b.focus({preventScroll:true});return}
   const sv=e.target.closest('[data-xv]');if(sv){XV=sv.getAttribute('data-xv');render();return}
   const sw=e.target.closest('[data-xw]');if(sw){XW=+sw.getAttribute('data-xw');render();return}
   const vo=e.target.closest('[data-vo]');if(vo){const k=vo.getAttribute('data-vo');VOPEN.has(k)?VOPEN.delete(k):VOPEN.add(k);render();const b=document.querySelector(`[data-vo="${k}"]`);if(b)b.focus({preventScroll:true});return}
