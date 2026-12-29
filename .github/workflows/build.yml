@@ -82,6 +82,10 @@ jobs:
         run: node build/stocks.js md sd
       - name: Stocks & Metals test
         run: node tests/stocks.js md sd
+      - name: Build the BTC risk level (Risk Level tab; keeps the last good reading on any failure)
+        run: node build/risk.js md
+      - name: BTC risk level test
+        run: node tests/risk.js md
       - name: Fear & Greed email check (BTC above 70; USDT.D and USDT.D+USDC.D greed above 75 / fear below 25; 1D and 1W; state in history/fg_alerts.json)
         run: node build/fgalert.js
       - name: Fear & Greed alert test
@@ -90,7 +94,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json public/btc-valuation/value.json public/btc-valuation/cfgi.json public/btc-valuation/cfgi public/btc-valuation/gauges.json public/btc-valuation/gauges public/btc-valuation/stocks.json public/btc-valuation/stocks
+          git add public/data.json public/freshness.json public/btc-valuation/data.json public/btc-valuation/freshness.json public/btc-valuation/sma.json public/btc-valuation/fg.json public/btc-valuation/value.json public/btc-valuation/cfgi.json public/btc-valuation/cfgi public/btc-valuation/gauges.json public/btc-valuation/gauges public/btc-valuation/stocks.json public/btc-valuation/stocks public/btc-valuation/risk.json
           [ -f history/fg_alerts.json ] && git add history/fg_alerts.json
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git commit -q -m "Board build $(node -p "require('./public/freshness.json').generated")"

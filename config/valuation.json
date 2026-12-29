@@ -1265,5 +1265,90 @@
   "horizons": [30, 90],
   "spell_gap": 30,
   "split": "2024-01-01"
+ },
+ "risk": {
+  "_about": "BTC risk level 0 to 1, the #risk tab (owner request 29 Dec 2026, in the style of Benjamin Cowen's private metric; own formula). See build/risk.js. Study: Trading project knowledge/claude/BTC Risk Level Study.md.",
+  "series": "binance/BTCUSDT",
+  "early": "config/btc_early.csv",
+  "ma": 350,
+  "q": 0.01,
+  "from": "2013-01-01",
+  "sign_from": "2018-01-01",
+  "zones": [
+   [
+    0,
+    "Low"
+   ],
+   [
+    0.2,
+    "Below middle"
+   ],
+   [
+    0.4,
+    "Middle"
+   ],
+   [
+    0.6,
+    "High"
+   ]
+  ],
+  "levels": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ],
+  "money_test": {
+   "to": "2026-12-28",
+   "rows": [
+    [
+     "2014",
+     32.9,
+     -81,
+     27.7,
+     -69
+    ],
+    [
+     "2016",
+     12.9,
+     -81,
+     7.9,
+     -63
+    ],
+    [
+     "2018",
+     3.0,
+     -75,
+     3.1,
+     -60
+    ],
+    [
+     "2020",
+     1.7,
+     -69,
+     1.6,
+     -56
+    ],
+    [
+     "2022",
+     1.14,
+     -58,
+     1.15,
+     -50
+    ],
+    [
+     "2024",
+     0.66,
+     -43,
+     0.71,
+     -38
+    ]
+   ]
+  }
  }
 }
