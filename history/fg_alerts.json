@@ -39,6 +39,9 @@
   "gauges:USDT.D+USDC.D|1W|below25": {
    "t": 1797811200,
    "armed": false
+  },
+  "risk:BTC|1D|short": {
+   "t": 1798416000
   }
  },
  "log": []
