@@ -42,6 +42,19 @@ try {
     if (keep != null) fs.writeFileSync(file, keep);
   }
   F.A.rules = rules;
+  // Short-term BTC risk: replay the last 1,000 days; one email per sign on its own day, none on the first run or on a rebuild
+  const D = JSON.parse(fs.readFileSync(path.join(PUB, 'risk.json'), 'utf8')), S = D.short, days = S.hist.slice(-1000).map(h => h[0]), got = [], rf = path.join(tmp, 'risk.json');
+  for (const f of [ST, OUT]) try { fs.unlinkSync(f); } catch (e) {}
+  days.forEach((t, k) => {
+    fs.writeFileSync(rf, JSON.stringify(Object.assign({}, D, { t, short: Object.assign({}, S, { signs: S.signs.filter(q => q.t <= t), hist: S.hist.filter(h => h[0] <= t) }) })));
+    const a = F.runRisk(ST, OUT, 'test', tmp); if (k === 0 && a.length) bad('short-term risk: first run sent an email');
+    a.forEach(m => { got.push(t); if (!/not proven/.test(m.body) || /undefined|NaN|null/.test(m.title + m.body)) bad('short-term risk: email text is wrong: ' + m.title); });
+    if (a.length && F.runRisk(ST, OUT, 'test', tmp).length) bad('short-term risk: a rebuild repeated an email');
+  });
+  const want = S.signs.map(q => q.t).filter(t => t > days[0]);
+  if (!want.length || JSON.stringify(got) !== JSON.stringify(want)) bad(`short-term risk: ${got.length} emails, expected ${want.length}`);
+  if (JSON.parse(fs.readFileSync(OUT, 'utf8')).length !== want.length) bad('short-term risk: emails missing from the output file');
+  console.log(`BTC short-term risk: replayed ${days.length} days, ${got.length} emails (expected ${want.length}).`);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 if (fail) { console.error(fail + ' failure(s).'); process.exit(1); }
 console.log('Fear & Greed alert test passed.');

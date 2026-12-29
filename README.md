@@ -59,6 +59,9 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   quantile line that is refitted every month from earlier days only. Market-Data BTCUSDT 1D, plus the frozen `config/btc_early.csv` (Coin Metrics to 2015,
   Coinbase to Aug 2017). The tab shows the score, its history, the price at each level and the past record; the $100-a-week test is a fixed study result.
   Settings `config/valuation.json` `risk`; output `public/btc-valuation/risk.json`; `tests/risk.js` checks no look-ahead, the price levels and the output.
+  **Short term** (same day, a switch on the tab, under test and marked not proven): `short()` in build/risk.js, a 0 to 1 score for local bottoms (mean rank in
+  the last 365 days of the gap to the 50-day average, RSI(14) and the distance from the 60-day high) with a bull sign (first Low) and a bear sign (Low, then
+  a close 10% above the 30-day lowest close). Bull / bear = Dip Buy's vote. Each new sign sends one email (`runRisk()` in build/fgalert.js, about 3 to 4 a year; the first run sends nothing). Signs from 29 Dec 2026 on are counted apart as the real test. Settings `risk.short`.
 - **Stablecoin dominance emails** (21 Dec 2026, owner: "alert for usdt.d & (usdt.d+usdc.d) for D/W when they reaches greed & fear zones"):
   the same script, rules in `cfgi.alert.rules`: USDT.D and USDT.D+USDC.D Market gauges scores on **1D and 1W**, one email when the score
   closes above 75 (greed zone, re-arms at 70) and one when it closes below 25 (fear zone, re-arms at 30). The scores are the board's inverted

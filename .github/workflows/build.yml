@@ -86,7 +86,7 @@ jobs:
         run: node build/risk.js md
       - name: BTC risk level test
         run: node tests/risk.js md
-      - name: Fear & Greed email check (BTC above 70; USDT.D and USDT.D+USDC.D greed above 75 / fear below 25; 1D and 1W; state in history/fg_alerts.json)
+      - name: Fear & Greed email check (BTC above 70; BTC short-term risk signs; USDT.D and USDT.D+USDC.D greed above 75 / fear below 25; 1D and 1W; state in history/fg_alerts.json)
         run: node build/fgalert.js
       - name: Fear & Greed alert test
         run: node tests/fgalert.js

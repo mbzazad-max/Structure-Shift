@@ -13,6 +13,9 @@
    a bar counts only once its period is over (a candle in progress is never read). A new rule's first run walks the whole
    history to set the armed state and sends nothing.
    Each email carries the past record of the same signal: how BTC moved over the next 30 / 90 days (1W: 4 / 13 weeks).
+   - 29 Dec 2026 (owner: "i also need email alerts" for the short-term BTC risk): runRisk() reads public/btc-valuation/risk.json
+     (built just before, closed daily candles) and sends one email for each new bull or bear sign, about 3 to 4 a year.
+     The first run only notes the last day and sends nothing. The email says the signs are under test and not proven.
    Output: fg_alerts.json in the repo root (not committed), [{title, body}]; the workflow opens one GitHub issue per alert. */
 'use strict';
 const fs = require('fs');
@@ -113,10 +116,55 @@ Board: ${R.board}
   return out;
 }
 
-module.exports = { run, walk, record, fileOf, keyOf, A, PERIOD };
+// Short-term BTC risk signs: one email per sign on a day newer than the last one checked. Call after run(); adds to its output file.
+function runRisk(statePath, outPath, now, dir = DIR) {
+  let D = null, st = { seen: {}, log: [] }, all = [];
+  try { D = JSON.parse(fs.readFileSync(path.join(dir, 'risk.json'), 'utf8')); } catch (e) { /* not built */ }
+  if (!D || !D.short) { console.log('BTC short-term risk alert: no reading, skipped.'); return []; }
+  try { st = JSON.parse(fs.readFileSync(statePath, 'utf8')); } catch (e) { /* first run */ }
+  st.seen = st.seen || {};
+  const S = D.short, key = 'risk:BTC|1D|short', seen = st.seen[key], name = { bull: 'bull-market', bear: 'bear-market' };
+  if (!seen) { st.seen[key] = { t: D.t }; console.log(`BTC short-term risk alert: started at ${dd(D.t)}.`); }
+  else if (D.t > seen.t) {
+    for (const q of S.signs.filter(x => x.t > seen.t)) {
+      const h = S.hist.find(x => x[0] === q.t), R = S.record.find(x => x.type === q.type), U = S.unseen;
+      seen.last = { t: q.t, type: q.type, price: q.price, at: now };
+      all.push({ title: `BTC short-term risk: ${name[q.type]} bottom sign at ${fmt(q.price)} (under test)`, body:
+`**BTC gave a ${name[q.type]} sign of a possible local bottom at the ${dd(q.t)} close, ${fmt(q.price)}.**
+
+${q.type === 'bull' ? `The short-term risk closed at ${h[1].toFixed(2)}, under ${S.low} for the first time since it was last over 0.5, in a bull market.` : `The short-term risk had been under ${S.low}, and BTC has now closed at least 10% above its 30-day lowest close, in a bear market. The score is ${h[1].toFixed(2)}.`}
+
+**Under test, not proven. Do not buy on it alone.** ${q.type === 'bull' ? 'In past prices this sign did only slightly better than any bull-market day.' : 'This rule was picked on the same past prices shown here, and on 28 other coins it did worse than any day.'}
+
+| Since ${S.from.slice(0, 4)} | Signs | BTC closed +10% before -10% |
+|---|---|---|
+| ${name[q.type][0].toUpperCase() + name[q.type].slice(1)} signs | ${R.n} | ${R.hit}% |
+| Any ${name[q.type]} day | | ${R.any}% |
+| All new signs since ${S.unseen_from} | ${U.n} | ${U.hit == null ? 'not decided yet' : U.hit + '%'} |
+
+The worst fall in the 30 days after a past sign was ${Math.min(...S.signs.map(x => x.worst == null ? 0 : x.worst))}%.
+
+Not advice. The next email comes with the next new sign, about ${S.per_year} a year on average.
+
+Board: https://dashboards.mbzazad.workers.dev/fear-greed/#risk (choose Short term)
+
+@${A.mention}` });
+      console.log('BTC short-term risk alert: ' + all[all.length - 1].title);
+    }
+    seen.t = D.t;
+  }
+  st.log = (st.log || []).concat(all.map(x => ({ at: now, title: x.title }))).slice(-200);
+  fs.mkdirSync(path.dirname(statePath), { recursive: true });
+  fs.writeFileSync(statePath, JSON.stringify(st, null, 1) + '\n');
+  if (all.length) { let o = []; try { o = JSON.parse(fs.readFileSync(outPath, 'utf8')); } catch (e) { /* none from run() */ } fs.writeFileSync(outPath, JSON.stringify(o.concat(all))); }
+  return all;
+}
+
+module.exports = { run, runRisk, walk, record, fileOf, keyOf, A, PERIOD };
 
 if (require.main === module) {
   if (!A || !A.rules) { console.log('F&G alert: no cfgi.alert.rules in config/valuation.json.'); process.exit(0); }
-  const n = run(path.join(ROOT, 'history', 'fg_alerts.json'), path.join(ROOT, 'fg_alerts.json'), new Date().toISOString().slice(0, 16) + 'Z');
+  const at = [path.join(ROOT, 'history', 'fg_alerts.json'), path.join(ROOT, 'fg_alerts.json'), new Date().toISOString().slice(0, 16) + 'Z'];
+  const n = run(...at).concat(runRisk(...at));
   if (!n.length) console.log('F&G alert: nothing new.');
 }
