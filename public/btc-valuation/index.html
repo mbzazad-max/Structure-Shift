@@ -174,6 +174,8 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:6px}
 .xwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
 .xwrap .stab td,.xwrap .stab th{padding:7px 10px}
 .stab tr.go{cursor:pointer}.stab tr.go:hover{background:var(--soft)}
+.scard .usd{white-space:nowrap}.stab .dt{display:block;white-space:nowrap}
+.cp{display:block;font:600 12px var(--display);letter-spacing:.02em;white-space:nowrap}
 .usd{display:block;font:500 11.5px var(--mono);color:var(--muted)}
 /* Alt Fear & Greed tab (19 Dec 2026) */
 .fgtop{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -377,17 +379,17 @@ const smaAssets=()=>SMA?(SMA.order||[]).map(k=>SMA.assets.find(a=>a.id===k)).fil
 const sideTxt=d=>d>0?'coin cheaper':'coin pricier';
 function smaRow(a,r){const wk=r.tf==='W',unit=wk?'Weekly':'Daily';
   if(r.sma==null)return `<tr${wk&&r.key==='20W'?' class="wk"':''}><td><b>${r.key}</b></td><td class="r muted" colspan="2">–</td><td class="muted">Needs ${r.n} closed ${wk?'weeks':'days'} (has ${r.have||0})</td></tr>`;
-  let x=r.cross?`<span class="${r.cross.dir>0?'up':'dn'}">${r.cross.dir>0?'▲':'▼'} ${unit} close ${r.cross.dir>0?'above':'below'} · ${dU(r.cross.t)}</span>`:`<span class="${r.closed_side>0?'up':'dn'}">${r.closed_side>0?'▲ Above':'▼ Below'} since data starts · ${dU(r.since_start)}</span>`;
-  if(r.flip_now)x+=`<span class="now">Price is ${r.side>0?'above':'below'} now · ${wk?'week':'day'} not closed yet</span>`;
-  return `<tr${wk&&r.key==='20W'?' class="wk"':''}><td><b>${r.key}</b></td><td class="r num" title="At this SMA: ${esc(a.id)} ${usd(coinAt(r.sma))} if BTC stays at ${usd(BTCPX())}">${f(r.sma)}<span class="usd">${esc(a.id)} ${usd(coinAt(r.sma))}</span></td><td class="r num ${r.side>0?'up':'dn'}">${r.pct>=0?'+':'−'}${Math.abs(r.pct).toFixed(1)}%</td><td>${x}</td></tr>`}
+  let x=r.cross?`<span class="${r.cross.dir>0?'up':'dn'}">${r.cross.dir>0?'▲':'▼'} ${unit} close ${r.cross.dir>0?'above':'below'}<span class="dt">${dU(r.cross.t)}</span></span>`:`<span class="${r.closed_side>0?'up':'dn'}">${r.closed_side>0?'▲ Above':'▼ Below'} since data starts<span class="dt">${dU(r.since_start)}</span></span>`;
+  if(r.flip_now)x+=`<span class="now">Ratio is ${r.side>0?'above':'below'} now · ${wk?'week':'day'} not closed yet</span>`;
+  return `<tr${wk&&r.key==='20W'?' class="wk"':''}><td><b>${r.key}</b></td><td class="r num" title="At this SMA: ${esc(a.id)} ${usd(coinAt(r.sma))} if BTC stays at ${usd(BTCPX())}">${f(r.sma)}<span class="usd">${esc(a.id)} ${usd(coinAt(r.sma))}</span></td><td class="r num ${r.side>0?'up':'dn'}">${r.pct>=0?'+':'−'}${Math.abs(r.pct).toFixed(1)}%<span class="cp">${esc(a.id)} ${r.side>0?'cheap':'pricey'}</span></td><td>${x}</td></tr>`}
 function smaCard(a){const tone=a.have&&a.above===a.have?'Uptrend':a.above===0?'Downtrend':'Range';
-  return `<div class="scard" data-q="${esc(a.id)}"><div class="hd"><div><b>${esc(a.name)}</b><div class="small muted">${esc(a.sub)}</div>${a.stale_error?`<div class="small dn">Not updated this build: ${esc(a.stale_error)}</div>`:''}</div><div style="text-align:right"><span class="num big">${f(a.price)}</span><div class="small muted">${esc(a.id)} ${usd(coinAt(a.price))}</div><span class="pill ${tone}">Above ${a.above} of ${a.have}</span></div></div>
-  <table class="stab"><thead><tr><th>SMA</th><th class="r">Value</th><th class="r">Price vs</th><th>Last close across</th></tr></thead><tbody>${a.rows.map(r=>smaRow(a,r)).join('')}</tbody></table>
+  return `<div class="scard" data-q="${esc(a.id)}"><div class="hd"><div><b>${esc(a.name)}</b><div class="small muted">${esc(a.sub)}</div>${a.stale_error?`<div class="small dn">Not updated this build: ${esc(a.stale_error)}</div>`:''}</div><div style="text-align:right"><span class="num big">${f(a.price)}</span><div class="small muted">${esc(a.id)} per BTC · ${esc(a.id)} ${usd(coinAt(a.price))}</div><span class="pill ${tone}">${esc(a.id)} cheap on ${a.above} of ${a.have}</span></div></div>
+  <table class="stab"><thead><tr><th>SMA</th><th class="r">Average ratio</th><th class="r">Now vs average</th><th>Last close across</th></tr></thead><tbody>${a.rows.map(r=>smaRow(a,r)).join('')}</tbody></table>
   <button class="btn" type="button" data-go="${esc(a.id)}" style="justify-self:start">Structure for BTC/${esc(a.id)} →</button></div>`}
 function renderSma(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>';const A=smaAssets();
   const all=A.filter(a=>a.have&&a.above===a.have).length,none=A.filter(a=>a.above===0).length,flips=A.reduce((s,a)=>s+a.rows.filter(r=>r.flip_now).length,0);
-  return `<div class="note"><b>BTC/coin SMA.</b> The same SMA table as SMA Status, run on each BTC/coin pair. BTC/coin <span class="up">above</span> an SMA = one BTC buys more of the coin than its average = <b>coin cheaper vs BTC</b>; <span class="dn">below</span> = coin pricier. Under each SMA value: the coin's price at that SMA if BTC stays at ${usd(BTCPX())}.</div>
-  <div class="mrow small"><span>${A.length} pairs</span><span class="up">${all} above all SMAs (coin cheap)</span><span class="dn">${none} below all (coin pricey)</span><span class="rg">${flips} SMA${flips===1?'':'s'} being crossed now (candle not closed)</span></div>
+  return `<div class="note"><b>BTC/coin SMA.</b> The ratio is how many coins 1 BTC buys. <b class="up">Ratio above its average = coin cheap vs BTC</b> (1 BTC buys more of it than usual). <b class="dn">Ratio below = coin pricey</b>. Each row says which one it is, against that average only; it is not a buy or sell signal by itself.<br>The small dollar figure is the coin's price if the ratio were at that average and BTC stayed at ${usd(BTCPX())}. It runs the opposite way: a higher ratio means a lower coin price.</div>
+  <div class="mrow small"><span>${A.length} pairs</span><span class="up">${all} coin${all===1?'':'s'} cheap on every SMA</span><span class="dn">${none} pricey on every SMA</span><span class="rg">${flips} SMA${flips===1?'':'s'} being crossed now (candle not closed)</span></div>
   <section class="sgrid">${A.map(smaCard).join('')}</section>
   <div class="small muted">SMA Status rules: SMAs from closed candles, price = newest closed 1H BTC/coin close; days close 00:00 UTC (11:00 Sydney), weeks Monday–Sunday UTC dated by their last day. Built ${when(SMA.generated,true)} Sydney by the SMA Status build (${esc(SMA.source||'')}).</div>`}
 function renderX(){if(!SMA)return '<div class="empty">No SMA snapshot yet.</div>';const A=smaAssets(),P=(SMA.gx&&SMA.gx[XV])||{tf:'D',fast:50,slow:200},wk=P.tf==='W',vs=P.fast+' vs '+P.slow,cut=SMA.generated-XW*86400,soonMax=wk?8:14;
