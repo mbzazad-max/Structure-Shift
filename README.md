@@ -54,6 +54,11 @@ Cheap / Getting cheaper / Neutral / Getting pricier / Expensive.
   order book, search, social or whale signal (crypto only), so six signals share 100%. SPCX appears once it has 346 daily candles; BMNR starts at
   its 5 Jun 2025 US listing. stock-data does not dispatch: new shares data shows on the next hourly build. Settings `config/valuation.json` `stocks`;
   output `public/btc-valuation/stocks.json` + `stocks/<SYM>.json`; `tests/stocks.js` checks no look-ahead, the weeks and the output.
+- **Risk Level** (29 Dec 2026, `#risk`): `build/risk.js` scores BTC from 0 (cheap) to 1 (overheated), in the style of Benjamin Cowen's private risk
+  metric with our own formula: the average of price against its growth curve and price against its 350-day average, each placed between a 1% and a 99%
+  quantile line that is refitted every month from earlier days only. Market-Data BTCUSDT 1D, plus the frozen `config/btc_early.csv` (Coin Metrics to 2015,
+  Coinbase to Aug 2017). The tab shows the score, its history, the price at each level and the past record; the $100-a-week test is a fixed study result.
+  Settings `config/valuation.json` `risk`; output `public/btc-valuation/risk.json`; `tests/risk.js` checks no look-ahead, the price levels and the output.
 - **Stablecoin dominance emails** (21 Dec 2026, owner: "alert for usdt.d & (usdt.d+usdc.d) for D/W when they reaches greed & fear zones"):
   the same script, rules in `cfgi.alert.rules`: USDT.D and USDT.D+USDC.D Market gauges scores on **1D and 1W**, one email when the score
   closes above 75 (greed zone, re-arms at 70) and one when it closes below 25 (fear zone, re-arms at 30). The scores are the board's inverted

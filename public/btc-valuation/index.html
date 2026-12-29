@@ -745,6 +745,55 @@ function cfgiPanel(){const L=['MARKET','BTC',...ORDER.filter(x=>x!=='BTC')];
   <div id="cfgiextra"></div>
   <div class="cfgigrid">${L.map(s=>`<div class="xsec" data-cfgi="${esc(s==='MARKET'?'MARKET CRYPTO WHOLE':s)}"><h3>${s==='MARKET'?'Whole crypto market':!COINS[s]?esc(s):`<a href="#${esc(s)}" data-go="${esc(s)}">${esc(s)}</a>`}</h3>${cfgiFrame(s,'CFGI '+(s==='MARKET'?'crypto market':s)+' Fear and Greed')}</div>`).join('')}</div>`}
 function renderStk(){cfUse(CFV.stk);return cfgiOurs()}
+/* ---------- BTC risk level, #risk (risk.json from build/risk.js, added 29 Dec 2026) ---------- */
+let RK=null,rkLoading=false,RKR=0;   /* RKR: 0 = all years, 365 = last 12 months, else a calendar year */
+async function loadRk(){if(RK||rkLoading)return;rkLoading=true;try{const r=await fetch('risk.json',{cache:'no-store'});RK=await r.json()}catch(e){RK={err:1}}if(location.hash==='#risk')render()}
+const RKZ={'Low':'zEF','Below middle':'zF','Middle':'zN','High':'zEG'},rkZone=v=>{let z=RK.zones[0][1];for(const [a,n] of RK.zones)if(v>=a)z=n;return z};
+const rkUsd=v=>'$'+Math.round(v).toLocaleString('en-US'),rk0=x=>x==null?'–':(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(0)+'%';
+const RKG={l:34,r:54,t:10,b:24};
+function rkChart(){const H=RK.hist,[i0,i1]=RKR?rgCut(H,RKR):[0,H.length],step=Math.max(1,Math.floor((i1-i0)/1300)),P=H.slice(i0,i1).filter((h,i,a)=>(a.length-1-i)%step===0);
+  const W=innerWidth<700?460:900,Ht=innerWidth<700?300:300,{l,r,t,b}=RKG,x0=P[0][0],x1=P[P.length-1][0],X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(1-v)*(Ht-t-b);
+  const lp=P.map(h=>Math.log(h[2])),lo=Math.min(...lp),hi=Math.max(...lp),YP=v=>t+(hi-Math.log(v))/((hi-lo)||1)*(Ht-t-b);
+  const band=(a,z,c)=>`<rect x="${l}" y="${Y(z)}" width="${W-l-r}" height="${Y(a)-Y(z)}" fill="var(${c})" opacity=".55"/>`;
+  const segs={};for(let i=1;i<P.length;i++){const c=RKZ[rkZone(P[i][1])];(segs[c]=segs[c]||[]).push(`M${X(P[i-1][0]).toFixed(1)} ${Y(P[i-1][1]).toFixed(1)}L${X(P[i][0]).toFixed(1)} ${Y(P[i][1]).toFixed(1)}`)}
+  const ys=[...new Set(H.map(h=>new Date(h[0]*1000).getUTCFullYear()))];
+  const xl=RKR?rgMonths(x0,x1,W):ys.filter(y=>W>600||y%2).map(y=>[Date.UTC(y,0,1)/1000,y]).filter(q=>q[0]>=x0);
+  return `<div class="chart" id="rkchart"><div class="lg"><span>BTC risk: ${RK.zones.map(([a,n])=>`<i style="background:var(--${RKZ[n]})"></i>${n}`).join(' ')}</span><span><i style="background:var(--ink);height:4px"></i>BTC price (right, log)</span><span style="margin-left:auto"><select class="chip rgs" data-rkr="1" aria-label="Years shown">${[[0,'All years'],[365,'1Y'],...[...ys].reverse().map(y=>[y,y])].map(([v,n])=>`<option value="${v}"${RKR===v?' selected':''}>${n}</option>`).join('')}</select></span></div>
+  <svg viewBox="0 0 ${W} ${Ht}" id="rksvg" data-x0="${x0}" data-x1="${x1}" data-w="${W}" role="img" aria-label="BTC risk level and price history">
+   ${band(0,RK.zones[1][0],'--bull-bg')}${band(RK.zones[3][0],1,'--bear-bg')}
+   ${[0,.2,.4,.6,.8,1].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--mono)">${v.toFixed(1)}</text>`).join('')}
+   ${[lo,(lo+hi)/2,hi].map(v=>`<text x="${W-r+6}" y="${YP(Math.exp(v))+4}" font-size="11" fill="var(--muted)" font-family="var(--mono)">${MS.fmt(Math.exp(v))}</text>`).join('')}
+   ${xl.map(([ts,n])=>`<text x="${X(ts)}" y="${Ht-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${n}</text>`).join('')}
+   <path d="${P.map((h,i)=>(i?'L':'M')+X(h[0]).toFixed(1)+' '+YP(h[2]).toFixed(1)).join('')}" fill="none" stroke="var(--ink)" stroke-width="1.4" opacity=".75"/>
+   ${Object.entries(segs).map(([c,d])=>`<path d="${d.join('')}" fill="none" stroke="var(--${c})" stroke-width="2" stroke-linecap="round"/>`).join('')}
+   <line id="rkcur" x1="0" x2="0" y1="${t}" y2="${Ht-b}" stroke="var(--ink)" opacity="0"/>
+  </svg><div class="tip" id="rktip">Hover or tap the chart for a day's reading. Green band = Low (under ${RK.zones[1][0]}), red band = High (${RK.zones[3][0]} and above).</div></div>`}
+function rkTip(ev){const sv=$('rksvg');if(!sv||!RK||!RK.hist)return;const R=sv.getBoundingClientRect(),W=+sv.dataset.w,{l,r}=RKG,x0=+sv.dataset.x0,x1=+sv.dataset.x1,vx=(ev.clientX-R.left)/R.width*W;if(vx<l||vx>W-r)return;
+  const H=RK.hist,ts=x0+(vx-l)/(W-l-r)*(x1-x0),h=H[Math.max(0,Math.min(H.length-1,Math.round((ts-H[0][0])/86400)))],x=l+(h[0]-x0)/(x1-x0)*(W-l-r),c=$('rkcur');
+  c.setAttribute('x1',x);c.setAttribute('x2',x);c.setAttribute('opacity','.5');const z=rkZone(h[1]);$('rktip').innerHTML=`${dU(h[0])} · risk <b class="${RKZ[z]}">${h[1].toFixed(2)} ${z}</b> · BTC close ${rkUsd(h[2])}`}
+function renderRisk(){if(!RK){loadRk();return '<div class="empty">Loading the BTC risk level…</div>'}if(RK.err||!RK.hist)return '<div class="empty">No BTC risk level yet.</div>';
+  const D=RK,z=D.zone,cls=RKZ[z],M=D.money_test,low=D.record[0],lim=D.zones[1][0],F=D.first_low,deep=F.filter(f=>f.fall<=-30).length;
+  const say={'Low':'BTC is cheap compared with its own history.','Below middle':'BTC is on the cheaper side of its own history.','Middle':'BTC is neither cheap nor hot compared with its own history.','High':'BTC is hot compared with its own history.'}[z];
+  const chg=n=>`<span>${n===365?'1 year':n+' days'} ago <b class="num">${D.ago[n].toFixed(2)}</b></span>`,part=(n,v,txt)=>`<div class="mcell"><h3>${n}</h3><b class="num" style="font-size:24px">${v.toFixed(2)}</b>${fgBar(v*100)}<div class="small muted">${txt}</div></div>`;
+  const up=D.levels.findIndex(x=>x[1]>D.price);
+  return `<h2>BTC risk level</h2>
+  <div class="note">One number from 0 to 1 for where BTC sits in its own history: near 0 = cheap, near 1 = overheated. It is in the style of Benjamin Cowen's risk metric, with our own formula because his is private, so the numbers will not match his exactly. Updates after each closed day.</div>
+  <section class="fgtop">
+   <div class="card"><h3>Risk now</h3><div><span class="fgnum ${cls}">${D.risk.toFixed(2)}</span> <span class="fgz ${cls}">${z}</span></div>${fgBar(D.risk*100,D.zones.slice(1).map(x=>x[0]*100))}<div>${say}</div><div class="cfrow small muted">${[30,90,365].map(chg).join('')}</div><div class="small muted">Close of ${dU(D.t)}: ${rkUsd(D.price)}</div></div>
+   ${part('Price against its growth curve',D.trend,'Where the price sits between the low and high lines of its long-term growth. 0 = on or under the low line.')}
+   ${part('Price against its 50-week average',D.stretch,`Where the gap to the 350-day average (${rkUsd(D.avg)}) sits between its usual low and high.`)}
+  </section>
+  ${rkChart()}
+  <section class="zones">
+   <div class="xsec" style="align-content:start"><h3>BTC price at each risk level <small>moves a little every day</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Risk</th><th>Zone</th><th class="r">BTC price</th><th class="r">From last close</th></tr></thead><tbody>${D.levels.map(([v,p],i)=>`${i===up?`<tr style="background:var(--acc-bg)"><td class="num"><b>${D.risk.toFixed(2)}</b></td><td><b>Now</b></td><td class="r num"><b>${rkUsd(D.price)}</b></td><td></td></tr>`:''}<tr><td class="num">${v.toFixed(1)}</td><td class="${RKZ[rkZone(v)]}">${rkZone(v)}</td><td class="r num">${rkUsd(p)}</td><td class="r num">${rk0((p/D.price-1)*100)}</td></tr>`).join('')}</tbody></table></div></div>
+   <div class="xsec" style="align-content:start"><h3>BTC one year later, by risk <small>days since ${D.sign_from.slice(0,4)}</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Risk that day</th><th class="r">Days</th><th class="r">Separate times</th><th class="r">Median move</th><th class="r">Higher</th></tr></thead><tbody>${D.record.map(r=>`<tr${r.zone===z?' style="background:var(--acc-bg)"':''}><td class="${RKZ[r.zone]}"><b>${r.zone}</b></td><td class="r num">${r.days}</td><td class="r num">${r.visits}</td><td class="r num ${r.median>0?'up':r.median<0?'dn':''}">${rk0(r.median)}</td><td class="r num">${r.up==null?'–':r.up+'%'}</td></tr>`).join('')}</tbody></table></div><div class="small muted">Days next to each other share most of their year, so the separate times matter more than the days. The Low row comes from only ${low.visits} sell-offs.</div></div>
+  </section>
+  <section class="zones">
+   <div class="xsec" style="align-content:start"><h3>A Low reading comes early <small>first close under ${lim} each time</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>First close</th><th class="r">BTC price</th><th class="r">Fell further within a year</th><th class="r">One year later</th></tr></thead><tbody>${F.map(f=>`<tr><td>${dU(f.t)}</td><td class="r num">${rkUsd(f.price)}</td><td class="r num ${f.fall<0?'dn':''}">${rk0(f.fall)}${f.year==null?' so far':''}</td><td class="r num ${f.year==null?'':f.year>0?'up':'dn'}">${f.year==null?'not yet':rk0(f.year)}</td></tr>`).join('')}</tbody></table></div><div class="small muted">In ${deep} of ${F.length} cases BTC fell another 30% or more after the first Low close. That supports buying slowly, not all at once.</div></div>
+   <div class="xsec" style="align-content:start"><h3>$100 a week, tested <small>to ${dU(Date.parse(M.to)/1000)}</small></h3><div class="xwrap"><table class="stab"><thead><tr><th>Start</th><th class="r">Same amount every week</th><th class="r">Worst fall</th><th class="r">Buy and sell by risk</th><th class="r">Worst fall</th></tr></thead><tbody>${M.rows.map(r=>{const f=v=>v.toFixed(r[1]<1.5?2:1)+'x';return `<tr><td>${r[0]}</td><td class="r num">${f(r[1])}</td><td class="r num">${rk0(r[2])}</td><td class="r num">${f(r[3])}</td><td class="r num">${rk0(r[4])}</td></tr>`}).join('')}</tbody></table></div><div class="small muted">Value compared with the money put in. One test, run on 29 Dec 2026; it does not update. Trading by risk made the falls smaller but did not reliably make more money than buying every week.</div></div>
+  </section>
+  <div class="card"><h3>How to read it</h3><div style="font-size:15px;line-height:1.55">Use it as a thermometer, not a signal. The tops so far: ${[['2013-12-04','Dec 2013'],['2017-12-16','Dec 2017'],['2021-04-13','Apr 2021'],['2025-10-06','Oct 2025']].map(([d,n])=>{const h=D.hist.find(x=>x[0]===Date.parse(d)/1000);return h?`${n} read ${h[1].toFixed(2)}`:''}).filter(Boolean).join(', ')}. The last top was much lower than the others, so waiting for 0.8 to sell would have missed it. Every past reading uses only the prices known on that day.</div></div>
+  <div style="height:16px"></div>`}
 /* Our own Alt F&G view (score, chart, per-coin table, backtests). Off the tab since 19 Dec 2026 at the user's request; fg.json is still built hourly, so this can come back with one line. */
 function renderFgFull(){if(!FG)return '<div class="empty">No Alt Fear &amp; Greed snapshot yet.</div>';const N=FG.now,C=FG.cut,M=FG.market||{},cmc=M.cmc,am=M.altme,BT=FG.backtest;
   const cz=cmc?mz(cmc.v):null,az=am?mz(am.v):null;
@@ -777,11 +826,12 @@ function renderFgFull(){if(!FG)return '<div class="empty">No Alt Fear &amp; Gree
 function render(){
   $('meta').textContent=ORDER.length?`${ORDER.length} BTC/coin pairs · BTC ${META.btc?MS.fmt(META.btc)+' USDT':''} · updated ${when(META.built,true)} Sydney · from Binance BTCUSDT ÷ coin USDT`:'No snapshot yet.';
   const h=decodeURIComponent((location.hash||'').slice(1));
-  const tab=h==='sma'?'sma':h==='crosses'?'x':h==='altfg'?'fg':h==='gauges'?'gg':h==='stocks'?'stk':'s';
-  const bar=`<div class="tabs" role="tablist">${[['s','Structure',''],['sma','SMA','sma'],['x','Golden / Death cross','crosses'],['fg','Alt Fear & Greed','altfg'],['gg','Market gauges','gauges'],['stk','Stocks & Metals','stocks']].map(([k,l,hh])=>`<button type="button" role="tab" data-tab="${hh}" aria-selected="${tab===k&&!(h&&COINS[h])}">${l}</button>`).join('')}</div>`;
-  const sb=!(h&&COINS[h])&&tab!=='fg'&&tab!=='gg'&&tab!=='stk'?`<div style="margin:12px 0"><input id="pairq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search pairs" autocomplete="off" value="${esc(PQ)}" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="pairn" class="small muted"></span></div>`:'';
+  const tab=h==='sma'?'sma':h==='crosses'?'x':h==='altfg'?'fg':h==='gauges'?'gg':h==='stocks'?'stk':h==='risk'?'rk':'s';
+  const bar=`<div class="tabs" role="tablist">${[['s','Structure',''],['sma','SMA','sma'],['x','Golden / Death cross','crosses'],['fg','Alt Fear & Greed','altfg'],['gg','Market gauges','gauges'],['stk','Stocks & Metals','stocks'],['rk','Risk Level','risk']].map(([k,l,hh])=>`<button type="button" role="tab" data-tab="${hh}" aria-selected="${tab===k&&!(h&&COINS[h])}">${l}</button>`).join('')}</div>`;
+  const sb=!(h&&COINS[h])&&tab!=='fg'&&tab!=='gg'&&tab!=='stk'&&tab!=='rk'?`<div style="margin:12px 0"><input id="pairq" type="search" placeholder="Search a coin, e.g. ETH" aria-label="Search pairs" autocomplete="off" value="${esc(PQ)}" style="font:inherit;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:8px;width:min(320px,100%);background:transparent;color:inherit"> <span id="pairn" class="small muted"></span></div>`:'';
   if(tab==='stk')$('meta').textContent='Stocks and metals in their own currency · from Market-Data and stock-data daily candles';
-  $('main').innerHTML=bar+sb+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():tab==='fg'?renderFg():tab==='gg'?gaugesSection():tab==='stk'?renderStk():renderOverview());
+  if(tab==='rk')$('meta').textContent='BTC in USD · from Market-Data daily closes';
+  $('main').innerHTML=bar+sb+(h&&COINS[h]?renderCoin(h):tab==='sma'?renderSma():tab==='x'?renderX():tab==='fg'?renderFg():tab==='gg'?gaugesSection():tab==='stk'?renderStk():tab==='rk'?renderRisk():renderOverview());
   pairFilter();
 }
 /* Pair search on Structure, SMA and Golden / Death cross: hides rows/cards whose coin does not start with the query; kept across tabs and re-renders */
@@ -814,7 +864,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.target.closest('b
 window.addEventListener('hashchange',()=>{if(CFX||GGX){CFX=false;GGX=null;document.body.style.overflow=''}render()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(GGX)ggFull(null);else if(CFX){CFX=false;document.body.style.overflow='';render()}});
 let cfRz=null;addEventListener('resize',()=>{if(!CFX&&!GGX)return;clearTimeout(cfRz);cfRz=setTimeout(render,150)});
-document.addEventListener('change',e=>{const t=e.target;if(!t||!t.matches)return;if(t.matches('[data-cfrs]')){CFR=+t.value;render()}else if(t.matches('[data-ggrs]')){GGR=+t.value;render()}});
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.matches)return;if(t.matches('[data-cfrs]')){CFR=+t.value;render()}else if(t.matches('[data-ggrs]')){GGR=+t.value;render()}else if(t.matches('[data-rkr]')){RKR=+t.value;render()}});
 /* every-coin table search: hides rows in place (no re-render, so typing keeps focus) */
 document.addEventListener('input',e=>{if(!e.target||e.target.id!=='cfq')return;CFQ=e.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');let n=0;
   document.querySelectorAll('[data-cfq]').forEach(r=>{const ok=cfHit(r.getAttribute('data-cfq'));r.style.display=ok?'':'none';if(ok)n++});
@@ -830,6 +880,7 @@ document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closes
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-ggs]'))ggTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#cfsvg'))cfTip(e)});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#fgsvg'))fgTip(e)});
+for(const ev of ['pointermove','pointerdown'])document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('#rksvg'))rkTip(e)});
 (async function(){await Promise.all([load(),loadSma(),loadFg(),loadVal()]);render()})();
 })();
 </script>
