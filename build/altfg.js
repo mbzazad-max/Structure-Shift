@@ -224,9 +224,10 @@ if (require.main === module) {
     const rsiTag = turn && turn.side === 'sell' ? Math.min(...R) < 30 : turn && turn.side === 'buy' ? Math.max(...R) > 70 : null;
     const pc = CFG.pairs.find(q => q.sym === sym), U = pc ? usdSide(MD, pc.coin, K) : null, ag = U ? agree(z.z, U.z, K.conf.zone) : null;
     if (turn) turn.usd = U ? (turn.side === 'sell' ? U.z >= K.conf.strong : U.z <= -K.conf.strong) : null;   // USD stretched the same way too = strong confluence
-    coins.push({ sym, score: +z.score.toFixed(1), zone: coinZone(z.z), usd: U, agree: ag, rsi7: z.rsi7 == null ? null : +z.rsi7.toFixed(1), rsi_confirms: rsiTag,
+    const zr = +z.z.toFixed(2);   // zone from the z the page shows, so a z just inside a cut (e.g. -0.996 shown as -1.00) gets the zone of the shown value
+    coins.push({ sym, score: +z.score.toFixed(1), zone: coinZone(zr), usd: U, agree: ag, rsi7: z.rsi7 == null ? null : +z.rsi7.toFixed(1), rsi_confirms: rsiTag,
       atr_gap: wAtr ? +((z.fair - z.r) / wAtr).toFixed(2) : null,   // + = coin above fair, in weekly ATRs of BTC/coin
-      z: +z.z.toFixed(2), gap: +(-z.gap).toFixed(1), fair: z.fair, now: c.price,
+      z: zr, gap: +(-z.gap).toFixed(1), fair: z.fair, now: c.price,
       fair_usd: btcNow ? btcNow / z.fair : null, now_usd: btcNow && c.price ? btcNow / c.price : null, wk: wk ? +wk.score.toFixed(1) : null,
       short: z.short, d1: d1 ? d1.structure : null, turn, spark: L.slice(-90).map(q => Math.round(q.score)) });
   }
